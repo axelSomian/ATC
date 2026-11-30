@@ -11,7 +11,7 @@ import { Location } from '@angular/common';
 
       <div class="legal-head">
         <h1>Politique de confidentialité</h1>
-        <p class="legal-updated">Dernière mise à jour : 4 septembre 2026 · Version 2026-09-04</p>
+        <p class="legal-updated">Dernière mise à jour : 17 novembre 2026 · Version 2026-11-17</p>
       </div>
 
       <p class="legal-note">
@@ -23,8 +23,8 @@ import { Location } from '@angular/common';
       <div class="legal-body">
         <h2>1. Qui est responsable de vos données</h2>
         <p>
-          <strong>Abidjan Tennis Community (ATC)</strong>, communauté de joueuses et
-          joueurs de tennis basée à Abidjan, Côte d'Ivoire, est responsable du
+          La <strong>Fédération Ivoirienne de Tennis (FIT)</strong>, qui édite
+          <strong>TenCI</strong>, sa plateforme officielle, est responsable du
           traitement des données personnelles collectées via l'application.
           Contact : <a href="mailto:guyaxelsomian&#64;gmail.com">guyaxelsomian&#64;gmail.com</a>.
         </p>

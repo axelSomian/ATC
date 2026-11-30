@@ -1,4 +1,4 @@
-export type PostCategory = 'tournoi' | 'evenement' | 'partenariat' | 'infos_tennis' | 'atc';
+export type PostCategory = 'tournoi' | 'evenement' | 'partenariat' | 'infos_tennis' | 'atc'; // valeur stockée en base (libellé affiché : « TenCI »)
 export type PostStatus = 'draft' | 'scheduled' | 'published' | 'archived';
 
 export const POST_CATEGORIES: { value: PostCategory; label: string }[] = [
@@ -6,7 +6,7 @@ export const POST_CATEGORIES: { value: PostCategory; label: string }[] = [
   { value: 'evenement', label: 'Événements' },
   { value: 'partenariat', label: 'Partenariats' },
   { value: 'infos_tennis', label: 'Infos Tennis' },
-  { value: 'atc', label: 'ATC' },
+  { value: 'atc', label: 'TenCI' },
 ];
 
 export const POST_STATUSES: { value: PostStatus; label: string }[] = [

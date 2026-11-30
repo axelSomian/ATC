@@ -41,7 +41,7 @@ export class AuthService {
     );
   }
 
-  /** Échange l'ID token Google Identity Services contre une session ATC. */
+  /** Échange l'ID token Google Identity Services contre une session TenCI. */
   loginWithGoogle(credential: string) {
     return this.http
       .post<GoogleLoginResponse>(`${API}/auth/google`, { credential }, { withCredentials: true })

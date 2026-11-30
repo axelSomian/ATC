@@ -4,10 +4,7 @@
     <div class="clubs-head-text">
       <h1>Clubs</h1>
       <p class="clubs-sub">
-        {{ total() }} club{{ total() !== 1 ? 's' : '' }} de la communauté
-        @if (totalMembers() > 0) {
-          <span class="clubs-sub-dot">·</span> {{ totalMembers() }} membre{{ totalMembers() !== 1 ? 's' : '' }} ATC
-        }
+        {{ total() }} club{{ total() !== 1 ? 's' : '' }} à Abidjan
       </p>
     </div>
     <div class="search-wrap">
@@ -58,10 +55,6 @@
                 {{ club.location || club.zone }}
               </span>
             }
-            <span class="club-card-members">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-              {{ club.memberCount ?? 0 }} membre{{ (club.memberCount ?? 0) !== 1 ? 's' : '' }} ATC
-            </span>
           </div>
         </a>
       }

@@ -6,7 +6,7 @@ import type { ClubRef } from '../../core/models/reference.model';
 
 /**
  * Annuaire des clubs : grille de cartes visuelles (photo, nom, localisation,
- * nombre de membres ATC, favori). La carte renvoie vers la fiche du club
+ * nombre de membres TenCI, favori). La carte renvoie vers la fiche du club
  * (`/clubs/:slug`). Favoris stockés par appareil ([[ClubFavoritesService]]).
  * Source : `ReferenceService` (chargé au démarrage, `GET /api/v1/clubs`).
  */

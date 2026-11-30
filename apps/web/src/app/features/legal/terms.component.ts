@@ -13,7 +13,7 @@ import { RouterLink } from '@angular/router';
 
       <div class="legal-head">
         <h1>Conditions générales d'utilisation</h1>
-        <p class="legal-updated">Dernière mise à jour : 4 septembre 2026 · Version 2026-09-04</p>
+        <p class="legal-updated">Dernière mise à jour : 17 novembre 2026 · Version 2026-11-17</p>
       </div>
 
       <p class="legal-note">
@@ -24,8 +24,8 @@ import { RouterLink } from '@angular/router';
       <div class="legal-body">
         <h2>1. Objet</h2>
         <p>
-          L'application <strong>Abidjan Tennis Community (ATC)</strong> permet aux
-          membres de se présenter, de trouver des partenaires de jeu, de publier des
+          L'application <strong>TenCI</strong>, plateforme officielle de la <strong>Fédération Ivoirienne de Tennis (FIT)</strong>, permet aux
+          membres de prendre leur licence, de s'inscrire aux tournois, de se présenter, de trouver des partenaires de jeu, de publier des
           annonces et des défis, d'organiser des matchs et d'en enregistrer les
           résultats, et d'échanger entre eux. Son usage implique l'acceptation des
           présentes conditions et de la
@@ -53,7 +53,7 @@ import { RouterLink } from '@angular/router';
         <h2>4. Contenu que vous publiez</h2>
         <p>
           Vous restez propriétaire de ce que vous publiez (présentation, photos,
-          messages, scores). Vous accordez à ATC le droit de l'héberger et de
+          messages, scores). Vous accordez à la FIT le droit de l'héberger et de
           l'afficher dans l'application aux fins du service. Vous garantissez détenir
           les droits nécessaires, notamment le droit à l'image des personnes
           figurant sur les photos que vous téléversez.
@@ -61,8 +61,9 @@ import { RouterLink } from '@angular/router';
 
         <h2>5. Matchs en personne</h2>
         <p>
-          ATC met des joueurs en relation mais n'organise pas les rencontres et n'y
-          participe pas. Vous jouez sous votre seule responsabilité. ATC n'est pas
+          Pour les matchs organisés entre membres (annonces, défis), TenCI met des
+          joueurs en relation mais n'organise pas les rencontres et n'y participe
+          pas. Vous jouez sous votre seule responsabilité. La FIT n'est pas
           responsable des blessures, dommages, litiges ou comportements survenant à
           l'occasion d'un match ou d'un contact entre membres. Il vous appartient de
           vérifier votre couverture d'assurance et votre aptitude à la pratique
@@ -71,21 +72,22 @@ import { RouterLink } from '@angular/router';
 
         <h2>6. Classement</h2>
         <p>
-          Le niveau et le classement sont calculés automatiquement à partir des
-          scores enregistrés et validés. Ils sont indicatifs et n'ouvrent aucun
-          droit.
+          Le classement fédéral est calculé automatiquement à partir des résultats
+          des tournois officiels (6 meilleurs résultats des 12 derniers mois). Le
+          niveau d'un joueur évolue avec ses victoires en tournoi ; la fédération
+          peut le corriger. Les matchs amicaux n'entrent pas dans le classement.
         </p>
 
         <h2>7. Disponibilité du service</h2>
         <p>
-          L'application est fournie « en l'état », par une communauté bénévole, sans
+          L'application est fournie « en l'état », par la FIT, sans
           garantie de disponibilité ni d'absence d'erreur. Le service peut être
           interrompu, modifié ou arrêté à tout moment.
         </p>
 
         <h2>8. Suspension et résiliation</h2>
         <p>
-          Vous pouvez demander la suppression de votre compte à tout moment. ATC peut
+          Vous pouvez demander la suppression de votre compte à tout moment. La FIT peut
           suspendre ou supprimer un compte en cas de manquement aux présentes
           conditions, notamment aux règles de conduite.
         </p>
@@ -93,7 +95,7 @@ import { RouterLink } from '@angular/router';
         <h2>9. Propriété intellectuelle</h2>
         <p>
           Le nom, l'identité visuelle et l'interface de l'application appartiennent à
-          ATC. Aucune reproduction en dehors de l'usage normal du service n'est
+          la FIT. Aucune reproduction en dehors de l'usage normal du service n'est
           autorisée sans accord.
         </p>
 

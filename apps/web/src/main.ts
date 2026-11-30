@@ -3,7 +3,9 @@ import { appConfig } from './app/app.config';
 import { AppComponent } from './app/app.component';
 import { environment } from './environments/environment';
 import { initObservability } from './app/core/observability';
+import { migrateLegacyStorage } from './app/core/storage-keys';
 
+migrateLegacyStorage();
 initObservability();
 
 bootstrapApplication(AppComponent, appConfig)

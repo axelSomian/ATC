@@ -1,4 +1,4 @@
-/* ATC — service worker minimal.
+/* TenCI — service worker minimal.
  *
  * Rôle actuel :
  *   1. socle PWA installable (couplé à manifest.webmanifest) ;
@@ -31,10 +31,10 @@ self.addEventListener('push', (event) => {
   try {
     payload = event.data.json();
   } catch {
-    payload = { title: 'Abidjan Tennis Community', body: event.data.text() };
+    payload = { title: 'TenCI', body: event.data.text() };
   }
 
-  const title = payload.title || 'Abidjan Tennis Community';
+  const title = payload.title || 'TenCI';
   const options = {
     body: payload.body || '',
     icon: payload.icon || '/apple-touch-icon.png',

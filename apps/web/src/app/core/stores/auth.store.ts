@@ -1,5 +1,6 @@
 import { Injectable, signal, computed } from '@angular/core';
 import type { AuthUser } from '../models/user.model';
+import { STORAGE_KEYS } from '../storage-keys';
 
 @Injectable({ providedIn: 'root' })
 export class AuthStore {
@@ -16,7 +17,7 @@ export class AuthStore {
   setAuth(user: AuthUser, accessToken: string): void {
     this._user.set(user);
     this._accessToken.set(accessToken);
-    localStorage.setItem('atc_token', accessToken);
+    localStorage.setItem(STORAGE_KEYS.token, accessToken);
   }
 
   setUser(user: AuthUser): void {
@@ -25,13 +26,13 @@ export class AuthStore {
 
   updateToken(accessToken: string): void {
     this._accessToken.set(accessToken);
-    localStorage.setItem('atc_token', accessToken);
+    localStorage.setItem(STORAGE_KEYS.token, accessToken);
   }
 
   clear(): void {
     this._user.set(null);
     this._accessToken.set(null);
-    localStorage.removeItem('atc_token');
+    localStorage.removeItem(STORAGE_KEYS.token);
   }
 
   setLoading(v: boolean): void {
@@ -40,7 +41,7 @@ export class AuthStore {
 
   private loadToken(): string | null {
     try {
-      return localStorage.getItem('atc_token');
+      return localStorage.getItem(STORAGE_KEYS.token);
     } catch {
       return null;
     }

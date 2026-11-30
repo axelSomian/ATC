@@ -43,15 +43,15 @@ d'ATC. Direction validée et déjà reportée dans `apps/web/src/styles.css` (to
 - **Principe** : sidebar/topbar en navy foncé (registre « tableau de bord officiel »),
   CTA primaire = volt plein + texte navy, une seule carte « héro » élevée par écran
   (éviter l'effet kit de cartes SaaS identiques), le volt reste le seul accent vif.
-- **Reste à migrer** (trouvé en audit du 05/11, pas encore corrigé partout) :
-  `apps/web/src/index.html` (`theme-color`/`mask-icon` encore sur l'ancien vert
-  `#1F5A45`), `apps/web/src/manifest.webmanifest` (`theme_color`/`background_color`
-  idem — le `name`/`short_name` "ATC" du manifest, lui, **reste tel quel** tant que le
-  renommage produit n'est pas scopé), le dégradé du ruban SVG des badges
-  (`badge-crest.component.ts`, encore vert forêt ATC). `match-card.service.ts`
-  (police des images de score partageables) corrigé.
-- Le nom littéral "TenCI" n'a encore été écrit nulle part dans le code (logo, titre,
-  manifest) — seul le rebrand visuel (couleurs/typo) a été appliqué pour l'instant.
+- **Résidus ATC du front nettoyés le 17/11/2026** : titre, manifest PWA (nom + couleurs
+  navy), favicon / icônes (balle volt sur navy), service worker, textes visibles
+  (« membres TenCI », « Bienvenue sur TenCI »…), clés localStorage `atc_*` → `tenci_*`
+  (reprise auto au démarrage, `core/storage-keys.ts`). CGU + confidentialité : éditeur =
+  **TenCI, plateforme officielle de la FIT** (`LEGAL_VERSION` = `2026-11-17` → tout le
+  monde ré-accepte). **Gardés volontairement** : paquets `@atc/*` (utilisés par Render),
+  valeur `atc` de la catégorie d'actualité (stockée en base, libellé « TenCI »), URLs
+  `atc-web-ten.vercel.app` / `atc-api-ws9f.onrender.com` (à changer côté consoles). Reste
+  hors front : e-mails, dossiers Cloudinary `atc/*`. Rubans des badges passés en navy.
 
 ---
 

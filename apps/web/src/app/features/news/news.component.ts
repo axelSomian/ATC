@@ -31,7 +31,7 @@ const CAT_ICONS: Record<string, string> = {
       <header class="news-head">
         <div>
           <h1>Actualité</h1>
-          <p>Restez informé de tout ce qui se passe dans la communauté ATC et dans le monde du tennis.</p>
+          <p>Restez informé de tout ce qui se passe dans la communauté TenCI et dans le monde du tennis.</p>
         </div>
         @if (isAdmin()) {
           <a routerLink="/admin" [queryParams]="{ tab: 'news' }" class="btn btn-primary btn-sm publish-btn">+ Publier une annonce</a>

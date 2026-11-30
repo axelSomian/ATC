@@ -1,7 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { PushService } from '../../core/services/push.service';
+import { STORAGE_KEYS } from '../../core/storage-keys';
 
-const KEY = 'atc_push_prompt_dismissed';
+const KEY = STORAGE_KEYS.pushPromptDismissed;
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**

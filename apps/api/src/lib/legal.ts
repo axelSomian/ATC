@@ -6,7 +6,7 @@
  *
  * Format : date ISO de la version.
  */
-export const LEGAL_VERSION = '2026-09-04';
+export const LEGAL_VERSION = '2026-11-17';
 
 /** true si l'utilisateur a accepté la version courante des textes. */
 export function hasAcceptedTerms(u: { termsVersion: string | null }): boolean {

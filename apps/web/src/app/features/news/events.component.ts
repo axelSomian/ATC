@@ -21,7 +21,7 @@ import { NewsCardComponent } from './news-card.component';
   template: `
     <div class="ev-page">
       <a routerLink="/actualite" class="back">← Actualité</a>
-      <h1>Calendrier ATC</h1>
+      <h1>Calendrier TenCI</h1>
       @if (loading()) {
         <p class="hint">Chargement…</p>
       } @else if (events().length === 0) {

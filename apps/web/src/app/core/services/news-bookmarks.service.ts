@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
+import { STORAGE_KEYS } from '../storage-keys';
 
-const KEY = 'atc_saved_news';
+const KEY = STORAGE_KEYS.savedNews;
 
 function load(): Set<string> {
   try {

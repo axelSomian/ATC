@@ -6,7 +6,6 @@
    ═══════════════════════════════════════ */
 :root {
   /* ── Brand palette (source of truth) ── */
-  --color-atc-green:   #D9EC3C;  /* Volt — kept for compat */
   --color-deep-forest: #10243D;  /* Navy */
   --color-soft-white:  #F4F5F1;  /* Cloud */
   --color-warm-ivory:  #E8ECEB;
@@ -100,6 +99,8 @@
   --sidebar-width:     240px;
   --topbar-height:     52px;
   --bottom-nav-height: 56px;
+  /* Décalage des barres « Enregistrer » collantes : 0 sur desktop, au-dessus de la bottom-nav sur mobile. */
+  --sticky-bottom: 0px;
 
   /* ── Motion ── */
   --transition: 0.15s ease;
@@ -460,3 +461,7 @@ select.form-control   { cursor: pointer; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: var(--radius-full); }
 ::-webkit-scrollbar-thumb:hover { background: var(--color-muted); }
+
+@media (max-width: 768px) {
+  :root { --sticky-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px)); }
+}

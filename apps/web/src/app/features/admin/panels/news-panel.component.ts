@@ -398,7 +398,7 @@ function localToIso(v: string): string | null {
               @if (draft.category === 'partenariat') {
                 <div class="np-field" style="max-width:280px">
                   <label>Code promo</label>
-                  <input type="text" [(ngModel)]="draft.promoCode" placeholder="ATC20" />
+                  <input type="text" [(ngModel)]="draft.promoCode" placeholder="TENCI20" />
                 </div>
               }
               @if (draft.category === 'infos_tennis') {

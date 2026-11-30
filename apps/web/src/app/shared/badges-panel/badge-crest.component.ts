@@ -36,16 +36,16 @@ let CREST_SEQ = 0;
             <stop offset="1" stop-color="#585963" />
           </linearGradient>
           <linearGradient [attr.id]="'f-' + uid + '-e'" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#2A6E58" />
-            <stop offset="1" stop-color="#0F3127" />
+            <stop offset="0" stop-color="#1B3656" />
+            <stop offset="1" stop-color="#0A1626" />
           </linearGradient>
           <linearGradient [attr.id]="'f-' + uid + '-l'" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stop-color="#3E3F45" />
             <stop offset="1" stop-color="#282930" />
           </linearGradient>
           <linearGradient [attr.id]="'r-' + uid + '-e'" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#21503F" />
-            <stop offset="1" stop-color="#0E2A21" />
+            <stop offset="0" stop-color="#16304F" />
+            <stop offset="1" stop-color="#08121F" />
           </linearGradient>
           <linearGradient [attr.id]="'r-' + uid + '-l'" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stop-color="#4C4D54" />
