@@ -23,6 +23,8 @@ import { getBracket } from '../tournaments/tournaments.service.js';
 import { syncTournamentResults, assertMinPlayers } from '../tournaments/ranking.service.js';
 import { tournamentLevel, categoryOf } from '../tournaments/ranking.rules.js';
 import { buildDraw } from '../tournaments/draw.rules.js';
+import { datesError } from '../tournaments/registration.rules.js';
+import { validateScore, type DecidingSetFormat, type Side } from '../tournaments/score.rules.js';
 export { getBracket };
 
 /* ─────────────────────────── Vue d'ensemble ─────────────────────────── */
@@ -242,7 +244,8 @@ export function listAllTournaments() {
 }
 
 export async function createTournament(dto: CreateTournamentDto) {
-  if (dto.endDate < dto.startDate) throw new AppError(400, 'La date de fin précède la date de début');
+  const bad = datesError(dto);
+  if (bad) throw new AppError(400, bad);
   const tournament = await prisma.tournament.create({ data: dto });
   bg(
     sendBroadcast({
@@ -258,6 +261,26 @@ export async function createTournament(dto: CreateTournamentDto) {
 }
 
 export async function updateTournament(id: string, dto: UpdateTournamentDto) {
+  if (dto.startDate !== undefined || dto.endDate !== undefined || dto.registrationDeadline !== undefined) {
+    const cur = await prisma.tournament.findUnique({ where: { id }, select: { startDate: true, endDate: true, registrationDeadline: true } });
+    if (!cur) throw new AppError(404, 'Tournoi introuvable');
+    const bad = datesError({
+      startDate: dto.startDate ?? cur.startDate,
+      endDate: dto.endDate ?? cur.endDate,
+      registrationDeadline: dto.registrationDeadline !== undefined ? dto.registrationDeadline : cur.registrationDeadline,
+    });
+    if (bad) throw new AppError(400, bad);
+  }
+  if (dto.setsToWin !== undefined || dto.decidingSetFormat !== undefined) {
+    const current = await prisma.tournament.findUnique({ where: { id }, select: { setsToWin: true, decidingSetFormat: true } });
+    const changes = current && (
+      (dto.setsToWin !== undefined && dto.setsToWin !== current.setsToWin)
+      || (dto.decidingSetFormat !== undefined && dto.decidingSetFormat !== current.decidingSetFormat));
+    if (changes) {
+      const scored = await prisma.tournamentMatch.count({ where: { tournamentId: id, outcome: { in: ['normal', 'retired'] } } });
+      if (scored > 0) throw new AppError(409, 'Le format des matchs ne peut plus changer : des scores ont déjà été saisis avec ce format.');
+    }
+  }
   try {
     const tournament = await prisma.tournament.update({ where: { id }, data: dto });
     // Niveau, catégorie ou date corrigés après la finale : on recalcule les points.
@@ -320,9 +343,31 @@ function buildInitials(name: string): string {
  * mot de passe, exclu des listes membres/classement, mais visible comme tout
  * autre inscrit dans ce tournoi et son tableau).
  */
+/**
+ * L'admin ajoute / retire un joueur après le tirage : le tableau n'est plus
+ * valable, on l'annule (à retirer). Refusé dès qu'un score a été saisi.
+ */
+async function resetDrawForRosterChange(tournamentId: string): Promise<void> {
+  const matches = await prisma.tournamentMatch.count({ where: { tournamentId } });
+  if (matches === 0) return;
+  const scored = await prisma.tournamentMatch.count({ where: { tournamentId, outcome: { not: null } } });
+  if (scored > 0) {
+    throw new AppError(409, 'Des résultats ont déjà été saisis : on ne peut plus modifier les inscrits. Un joueur absent se gère avec « Forfait » sur son match.');
+  }
+  await prisma.$transaction([
+    prisma.tournamentMatch.deleteMany({ where: { tournamentId } }),
+    prisma.tournamentRegistration.updateMany({ where: { tournamentId }, data: { seed: null } }),
+    prisma.tournament.update({ where: { id: tournamentId }, data: { bracketPublished: false } }),
+  ]);
+}
+
 export async function addTournamentRegistrant(tournamentId: string, dto: AddTournamentRegistrantDto) {
   const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } });
   if (!tournament) throw new AppError(404, 'Tournoi introuvable');
+  if (dto.userId) {
+    const already = await prisma.tournamentRegistration.findUnique({ where: { tournamentId_userId: { tournamentId, userId: dto.userId } } });
+    if (already) throw new AppError(409, 'Ce membre est déjà inscrit');
+  }
 
   if (tournament.maxPlayers != null) {
     const count = await prisma.tournamentRegistration.count({ where: { tournamentId } });
@@ -330,6 +375,7 @@ export async function addTournamentRegistrant(tournamentId: string, dto: AddTour
       throw new AppError(409, `Ce tournoi est limité à ${tournament.maxPlayers} joueurs.`);
     }
   }
+  await resetDrawForRosterChange(tournamentId);
 
   let userId: string;
   if (dto.userId) {
@@ -368,6 +414,7 @@ export async function removeTournamentRegistrant(tournamentId: string, userId: s
     include: { user: { select: { isGuest: true } } },
   });
   if (!reg) throw new AppError(404, 'Inscription introuvable');
+  await resetDrawForRosterChange(tournamentId);
 
   if (reg.user.isGuest) {
     await prisma.user.delete({ where: { id: userId } }); // cascade supprime l'inscription
@@ -516,7 +563,7 @@ async function invalidateDownstream(tournamentId: string, round: number, slot: n
     const field = s % 2 === 0 ? 'playerAId' : 'playerBId';
     await prisma.tournamentMatch.update({
       where: { id: next.id },
-      data: { [field]: null, winnerId: null, scoreText: null, playedAt: null },
+      data: { [field]: null, winnerId: null, scoreText: null, sets: Prisma.DbNull, outcome: null, playedAt: null },
     });
     r = nextRound;
     s = nextSlot;
@@ -530,14 +577,31 @@ export async function setMatchResult(tournamentId: string, matchId: string, dto:
   if (!match.playerAId || !match.playerBId) {
     throw new AppError(400, 'Les deux joueurs doivent être connus pour saisir un résultat.');
   }
-  if (dto.winnerId !== match.playerAId && dto.winnerId !== match.playerBId) {
-    throw new AppError(400, 'Le vainqueur doit être un des deux joueurs du match.');
+  const tournament = await prisma.tournament.findUniqueOrThrow({ where: { id: tournamentId }, select: { setsToWin: true, decidingSetFormat: true } });
+
+  let winnerSide: Side | null = null;
+  if (dto.winnerId) {
+    if (dto.winnerId === match.playerAId) winnerSide = 'A';
+    else if (dto.winnerId === match.playerBId) winnerSide = 'B';
+    else throw new AppError(400, 'Le vainqueur doit être un des deux joueurs du match.');
   }
+  const score = validateScore(
+    { outcome: dto.outcome, sets: dto.outcome === 'walkover' ? [] : dto.sets, winner: dto.outcome === 'normal' ? null : winnerSide },
+    { setsToWin: tournament.setsToWin, decidingSetFormat: tournament.decidingSetFormat as DecidingSetFormat },
+  );
+  if (!score.ok) throw new AppError(400, score.error);
+  const winnerId = score.winner === 'A' ? match.playerAId : match.playerBId;
 
   await invalidateDownstream(tournamentId, match.round, match.slot);
   await prisma.tournamentMatch.update({
     where: { id: matchId },
-    data: { winnerId: dto.winnerId, scoreText: dto.scoreText, playedAt: new Date() },
+    data: {
+      winnerId,
+      scoreText: score.text,
+      sets: dto.outcome === 'walkover' ? Prisma.DbNull : dto.sets,
+      outcome: dto.outcome,
+      playedAt: new Date(),
+    },
   });
 
   const nextSlot = Math.floor(match.slot / 2);
@@ -546,7 +610,7 @@ export async function setMatchResult(tournamentId: string, matchId: string, dto:
   });
   if (next) {
     const field = match.slot % 2 === 0 ? 'playerAId' : 'playerBId';
-    await prisma.tournamentMatch.update({ where: { id: next.id }, data: { [field]: dto.winnerId } });
+    await prisma.tournamentMatch.update({ where: { id: next.id }, data: { [field]: winnerId } });
   }
 
   // Finale jouée → points calculés ; correction en amont → points retirés jusqu'à la nouvelle finale.

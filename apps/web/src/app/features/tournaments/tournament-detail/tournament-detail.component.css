@@ -88,8 +88,10 @@
 .td-stat-value { font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 700; color: var(--color-ink); font-variant-numeric: tabular-nums; }
 
 @media (max-width: 480px) {
-  .td-stats { grid-template-columns: 1fr 1fr; }
-  .td-stat:last-child { grid-column: span 2; }
+  .td-stats { gap: var(--space-2); }
+  .td-stat { padding: 12px; }
+  .td-stat-value { font-size: var(--text-xl); }
+  .td-stat-label { font-size: 10px; }
 }
 
 /* ── Sections ── */
@@ -213,4 +215,12 @@
   flex-shrink: 0; font-size: 10px; font-weight: 700; padding: 1px 6px;
   border-radius: var(--radius-full); background: var(--color-deep-forest); color: var(--color-accent);
   font-family: var(--font-display);
+}
+.tournament-deadline { font-size: 12.5px; font-weight: 600; color: var(--color-ink-light); }
+
+/* Tableau sur mobile : colonnes plus étroites, sans avatars, pour voir deux tours d'un coup. */
+@media (max-width: 480px) {
+  .td-bracket { --td-col: 136px; --td-gap: 18px; }
+  .td-match-player { padding: 0 8px; gap: 6px; font-size: 12px; }
+  .td-match-player .avatar, .td-slot-empty { display: none; }
 }

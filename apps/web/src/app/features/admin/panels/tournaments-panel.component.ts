@@ -15,6 +15,10 @@ import type {
   TournamentStatus,
 } from '../../../core/models/admin.model';
 import type { LicenceCategory } from '../../../core/services/licence.service';
+import {
+  completedSetWinner, decidingSetIndex, validateScore,
+  type MatchFormat, type MatchOutcome, type ScoreResult, type Side,
+} from '../../../core/score.rules';
 import { TOURNAMENT_CATEGORY_OPTIONS, categoryLabel, pointsPreview } from '../../../core/models/ranking.model';
 
 const LICENCE_CATEGORY_OPTIONS: { value: LicenceCategory; label: string }[] = [
@@ -39,10 +43,13 @@ function emptyDraft(): TournamentPayload {
     startDate: '',
     endDate: '',
     registrationDeadline: null,
+    status: 'open',
     genderRule: null,
     maxLevel: null,
     category: 'club',
     maxPlayers: null,
+    setsToWin: 2,
+    decidingSetFormat: 'set',
     allowedLicenceCategories: [],
   };
 }
@@ -72,9 +79,27 @@ const STATUSES: TournamentStatus[] = ['upcoming', 'open', 'closed', 'completed']
     .tp-licence-categories { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-2); }
 
     .tp-registrants { display: flex; flex-direction: column; gap: var(--space-2); }
-    .tp-reg-row { display: grid; grid-template-columns: 1fr 90px 90px auto; gap: var(--space-2); align-items: center; }
+    .tp-reg-row { display: grid; grid-template-columns: 1fr 140px 80px auto; gap: var(--space-2); align-items: center; }
     .tp-reg-row label { font-size: var(--text-sm); }
-    @media (max-width: 480px) { .tp-reg-row { grid-template-columns: 1fr; } }
+    .tp-reg-row input {
+      width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+      font: inherit; font-size: var(--text-sm); background: var(--color-surface); color: var(--color-ink);
+    }
+    @media (max-width: 560px) {
+      .tp-reg-row { grid-template-columns: 1fr 1fr auto; row-gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--color-border-light); }
+      .tp-reg-row > label { grid-column: 1 / -1; }
+      /* Tableau tiré : nom + tour atteint à gauche, points et action à droite, sur 2 lignes compactes. */
+      .tp-reg-row.tp-reg-auto { grid-template-columns: 1fr auto auto; column-gap: 10px; }
+      .tp-reg-row.tp-reg-auto > label { grid-column: 1; }
+      .tp-reg-row.tp-reg-auto > .tp-reg-outcome-txt { grid-column: 1; grid-row: 2; font-size: var(--text-xs) !important; }
+      .tp-reg-row.tp-reg-auto > .tp-reg-pts { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+      .tp-reg-row.tp-reg-auto > button { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+      .tp-score-grid { --set-w: 42px; gap: 5px; }
+      .tp-score-grid input { font-size: var(--text-base); height: 38px; }
+      .tp-score-name { font-size: var(--text-xs); }
+      .tp-set-head { font-size: 10px; }
+      .tp-outcome button { padding: 6px 10px; }
+    }
 
     .tp-add-registrant {
       display: flex; flex-direction: column; gap: var(--space-2);
@@ -95,23 +120,73 @@ const STATUSES: TournamentStatus[] = ['upcoming', 'open', 'closed', 'completed']
     .tp-member-match:hover:not(:disabled) { border-color: var(--color-accent); }
     .tp-member-match:disabled { opacity: 0.5; cursor: not-allowed; }
 
-    .tp-bracket { display: flex; gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); }
-    .tp-round { display: flex; flex-direction: column; gap: var(--space-2); min-width: 190px; flex-shrink: 0; }
-    .tp-round-label { font-size: var(--text-xs); color: var(--color-muted); font-weight: 600; }
+    .tp-bracket-scroll { overflow-x: auto; padding-bottom: var(--space-2); }
+    .tp-bracket { display: grid; width: max-content; min-width: 100%; }
+    .tp-round-label { grid-row: 1; font-size: var(--text-xs); color: var(--color-muted); font-weight: 700; padding: 0 4px var(--space-2); }
     .tp-match {
-      border: 1px solid var(--color-border-light); border-radius: var(--radius-md);
-      padding: var(--space-2) var(--space-3); background: var(--color-surface);
+      align-self: center; margin: 4px 0; padding: 0; text-align: left; font: inherit; color: inherit;
+      display: flex; flex-direction: column; overflow: hidden; cursor: pointer;
+      background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md);
     }
-    .tp-slot { display: flex; flex-direction: column; gap: 2px; font-size: var(--text-sm); }
-    .tp-slot-pending { color: var(--color-muted); font-size: var(--text-sm); }
-    .tp-vs { font-size: 10px; color: var(--color-muted); }
-    .tp-winner { font-weight: 700; color: var(--color-ink); }
-    .tp-match-edit { display: flex; flex-direction: column; gap: var(--space-2); }
+    .tp-match:hover:not(:disabled) { border-color: var(--color-ink); }
+    .tp-match:disabled { cursor: default; }
+    .tp-match:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+    .tp-match-final { box-shadow: 0 0 0 1px var(--color-ink); border-color: var(--color-ink); }
+    .tp-match-todo { border-style: dashed; border-color: var(--color-ink-light); }
+    .tp-match-active { border-color: var(--color-ink); box-shadow: 0 0 0 2px var(--color-accent); }
+    .tp-player { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; font-size: 12.5px; color: var(--color-ink-light); min-width: 0; }
+    .tp-player + .tp-player { border-top: 1px solid var(--color-border-light); }
+    .tp-player-win { font-weight: 700; color: var(--color-ink); background: rgba(217, 236, 60, 0.18); }
+    .tp-player-lose { color: var(--color-muted); }
+    .tp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tp-tbd { font-size: 11.5px; color: var(--color-muted); }
+    .tp-seed {
+      flex-shrink: 0; margin-left: auto; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: var(--radius-full);
+      background: var(--color-deep-forest); color: var(--color-accent); font-family: var(--font-display);
+    }
+    .tp-score { padding: 3px 10px; font-size: 10.5px; color: var(--color-muted); font-variant-numeric: tabular-nums; border-top: 1px solid var(--color-border-light); background: var(--color-cream); }
+    .tp-score-todo { font-weight: 700; color: var(--color-ink); background: rgba(217, 236, 60, 0.35); }
+    .tp-conn { position: relative; }
+    .tp-conn::before, .tp-conn::after { content: ''; position: absolute; border-color: var(--color-border); border-style: solid; border-width: 0; }
+    .tp-conn-top::before { left: 0; width: 50%; top: 50%; bottom: 0; border-top-width: 1px; border-right-width: 1px; }
+    .tp-conn-top::after { left: 50%; right: 0; bottom: -1px; border-bottom-width: 1px; }
+    .tp-conn-bottom::before { left: 0; width: 50%; top: 0; height: 50%; border-bottom-width: 1px; border-right-width: 1px; }
+    .tp-conn-done::before { border-color: var(--color-ink-light); }
+    .tp-match-edit {
+      margin-top: var(--space-3); padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2);
+      border: 1px solid var(--color-ink); border-radius: var(--radius-md); background: var(--color-surface);
+    }
+    .tp-edit-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+    .tp-edit-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+    .tp-edit-actions > * { flex: 1 1 180px; justify-content: center; }
     .tp-match-edit input {
       padding: 6px 9px; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
       font-size: var(--text-sm); font-family: var(--font-body); background: var(--color-surface);
     }
-    .tp-match .btn { width: 100%; justify-content: center; }
+    .tp-outcome { display: inline-flex; gap: 4px; padding: 3px; background: var(--color-cream); border-radius: var(--radius-full); align-self: flex-start; }
+    .tp-outcome button { border: 0; background: transparent; padding: 6px 14px; border-radius: var(--radius-full); font: inherit; font-size: var(--text-sm); font-weight: 600; color: var(--color-muted); cursor: pointer; }
+    .tp-outcome button.active { background: var(--color-deep-forest); color: var(--color-surface); }
+    .tp-loser { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center; font-size: var(--text-sm); }
+    .tp-loser span { font-weight: 700; }
+    .tp-loser label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+    .tp-score-grid { display: grid; gap: 6px; align-items: center; }
+    .tp-set-head { font-size: 11px; font-weight: 700; color: var(--color-muted); text-align: center; line-height: 1.15; }
+    .tp-score-name { font-size: var(--text-sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tp-score-grid input {
+      width: var(--set-w, 52px); height: 40px; padding: 0; text-align: center; font-family: var(--font-display); font-size: var(--text-lg); font-weight: 700;
+      border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-ink);
+      -moz-appearance: textfield;
+    }
+    .tp-score-grid input::-webkit-outer-spin-button, .tp-score-grid input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .tp-score-grid input:disabled { background: var(--color-cream); opacity: 0.45; }
+    .tp-format { font-size: var(--text-xs); color: var(--color-muted); margin: 0; }
+    .tp-check { margin: 0; font-size: var(--text-sm); padding: 8px 10px; border-radius: var(--radius-sm); }
+    .tp-check-ok { background: rgba(30, 158, 100, 0.1); color: var(--color-positive); }
+    .tp-check-ok strong { color: var(--color-ink); }
+    .tp-check-err { background: rgba(193, 68, 14, 0.08); color: var(--color-error); }
+    .tp-reg-outcome { display: inline-flex; align-items: center; gap: 6px; }
+    .tp-reg-name { display: inline-flex; align-items: center; gap: 6px; }
+    .tp-reg-name .tp-seed { margin-left: 0; }
 
     .tp-swap-row { display: flex; flex-direction: column; gap: 3px; margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px dashed var(--color-border-light); }
     .tp-swap-select {
@@ -183,13 +258,17 @@ const STATUSES: TournamentStatus[] = ['upcoming', 'open', 'closed', 'completed']
                 <input type="date" [(ngModel)]="draft.registrationDeadline" />
                 <label>Nombre max de joueurs</label>
                 <input type="number" min="2" max="256" [(ngModel)]="draft.maxPlayers" placeholder="Illimité" />
-                @if (editingId()) {
-                  <label>Statut</label>
-                  <select [(ngModel)]="draft.status">
-                    @for (s of statuses; track s) { <option [value]="s">{{ statusLabel(s) }}</option> }
-                  </select>
-                }
+                <label>Statut</label>
+                <select [(ngModel)]="draft.status">
+                  @for (s of statuses; track s) { <option [value]="s">{{ statusLabel(s) }}</option> }
+                </select>
               </div>
+              <p class="panel-hint">
+                Les joueurs voient le bouton « S'inscrire » au statut <strong>Inscriptions ouvertes</strong>
+                (« À venir » = tournoi annoncé, inscriptions pas encore ouvertes). Les inscriptions se ferment
+                ensuite toutes seules : à la fin du jour de la date limite, au début du tournoi, au tirage du
+                tableau ou quand il est complet. La date limite doit être au plus tard le jour du début.
+              </p>
               <label class="field-block-label">Description</label>
               <textarea rows="2" [(ngModel)]="draft.description" placeholder="Format, catégories, dotation…"></textarea>
             </div>
@@ -214,6 +293,26 @@ const STATUSES: TournamentStatus[] = ['upcoming', 'open', 'closed', 'completed']
                 · demi-finaliste {{ preview().semi }} · puis moitié moins à chaque tour plus tôt.
                 Les joueurs peuvent s'inscrire au-dessus de leur niveau, jamais en dessous. Les points sont
                 calculés automatiquement quand la finale est saisie.
+              </p>
+            </div>
+
+            <div class="admin-section">
+              <strong>Format des matchs</strong>
+              <div class="field-row">
+                <label>Nombre de sets</label>
+                <select [(ngModel)]="draft.setsToWin">
+                  <option [ngValue]="2">2 sets gagnants (au meilleur des 3)</option>
+                  <option [ngValue]="3">3 sets gagnants (au meilleur des 5)</option>
+                </select>
+                <label>Set décisif</label>
+                <select [(ngModel)]="draft.decidingSetFormat">
+                  <option ngValue="set">Set classique</option>
+                  <option ngValue="super_tiebreak">Super tie-break à 10 points</option>
+                </select>
+              </div>
+              <p class="panel-hint">
+                S'applique à tous les matchs du tableau. Le score est obligatoire à la saisie (sauf forfait) et vérifié
+                selon ce format. Il ne peut plus changer une fois des scores saisis.
               </p>
             </div>
 
@@ -286,17 +385,16 @@ const STATUSES: TournamentStatus[] = ['upcoming', 'open', 'closed', 'completed']
                   <p class="panel-empty">Aucun inscrit pour l'instant.</p>
                 } @else {
                   <div class="tp-registrants">
-                    @for (r of registrants(); track r.user.id) {
-                      <div class="tp-reg-row">
-                        <label>
+                    @for (r of registrantsView(); track r.user.id) {
+                      <div class="tp-reg-row" [class.tp-reg-auto]="bracket()?.generated">
+                        <label class="tp-reg-name">
                           {{ r.user.name }}
-                          @if (r.user.isGuest) { <span class="admin-badge" style="margin-left:4px">Sans compte</span> }
+                          @if (seedOf(r.user.id); as sd) { <span class="tp-seed" title="Tête de série">TS {{ sd }}</span> }
+                          @if (r.user.isGuest) { <span class="admin-badge">Sans compte</span> }
                         </label>
                         @if (bracket()?.generated) {
-                          <span class="text-muted" style="font-size:var(--text-sm)">
-                            @if (r.result) { {{ r.result.position === 1 ? 'Vainqueur' : 'Place ' + r.result.position }} } @else { — }
-                          </span>
-                          <span style="font-size:var(--text-sm);font-weight:600">@if (r.result) { {{ r.result.points }} pts } @else { — }</span>
+                          <span class="text-muted tp-reg-outcome-txt" style="font-size:var(--text-sm)">{{ outcomeLabel(r) }}</span>
+                          <span class="tp-reg-pts" style="font-size:var(--text-sm);font-weight:600">@if (r.result) { {{ r.result.points }} pts } @else { — }</span>
                         } @else {
                           <input type="number" min="0" [(ngModel)]="r._points" placeholder="Points" />
                           <input type="number" min="1" [(ngModel)]="r._position" placeholder="Place" />
@@ -358,58 +456,125 @@ const STATUSES: TournamentStatus[] = ['upcoming', 'open', 'closed', 'completed']
                   }
                   @if (bracketMsg()) { <p class="form-msg" [class.err]="!bracketOk()" [class.ok]="bracketOk()">{{ bracketMsg() }}</p> }
 
-                  <div class="tp-bracket">
-                    @for (round of bracket()!.rounds; track round.round) {
-                      <div class="tp-round">
-                        <div class="tp-round-label">{{ round.label }}</div>
+                  <p class="panel-hint">Clique sur un match pour saisir ou corriger son résultat. Les vainqueurs avancent automatiquement au tour suivant.</p>
+                  <div class="tp-bracket-scroll">
+                    <div class="tp-bracket"
+                      [style.grid-template-columns]="bracketColumns(bracket()!.totalRounds)"
+                      [style.grid-template-rows]="bracketRows(bracket()!.totalRounds)">
+                      @for (round of bracket()!.rounds; track round.round) {
+                        <div class="tp-round-label" [style.grid-column]="matchColumn(round.round)">{{ round.label }}</div>
                         @for (m of round.matches; track m.id) {
-                          <div class="tp-match">
-                            @if (matchEditing() === m.id) {
-                              <div class="tp-match-edit">
-                                <input type="text" [(ngModel)]="scoreDraft" placeholder="Score (ex : 6-4 6-3)" maxlength="40" />
-                                <button class="btn btn-outline btn-sm" [disabled]="matchBusy()" (click)="pickWinner(m, m.playerA!.id)">Victoire {{ m.playerA!.name }}</button>
-                                <button class="btn btn-outline btn-sm" [disabled]="matchBusy()" (click)="pickWinner(m, m.playerB!.id)">Victoire {{ m.playerB!.name }}</button>
-                                <button class="btn btn-ghost btn-sm" [disabled]="matchBusy()" (click)="matchEditing.set(null)">Annuler</button>
-                              </div>
-                            } @else if (!m.playerA && !m.playerB) {
-                              <div class="tp-slot-pending">À déterminer</div>
-                            } @else if (!m.playerA || !m.playerB) {
-                              <div class="tp-slot">
-                                <span class="tp-winner">{{ (m.playerA ?? m.playerB)!.name }}{{ seedLabel((m.playerA ?? m.playerB)!.id) }}</span>
-                                <span class="text-muted" style="font-size:var(--text-xs)">qualifié d'office</span>
-                              </div>
-                            } @else if (m.winner) {
-                              <div class="tp-slot">
-                                <span [class.tp-winner]="m.winner.id === m.playerA.id">{{ m.playerA.name }}{{ seedLabel(m.playerA.id) }}</span>
-                                <span class="tp-vs">vs</span>
-                                <span [class.tp-winner]="m.winner.id === m.playerB.id">{{ m.playerB.name }}{{ seedLabel(m.playerB.id) }}</span>
-                                @if (m.scoreText) { <span class="text-muted" style="font-size:var(--text-xs)">{{ m.scoreText }}</span> }
-                                <button class="btn btn-ghost btn-sm" (click)="startEditMatch(m)">Modifier</button>
-                              </div>
-                            } @else {
-                              <div class="tp-slot">
-                                <span>{{ m.playerA.name }}{{ seedLabel(m.playerA.id) }}</span>
-                                <span class="tp-vs">vs</span>
-                                <span>{{ m.playerB.name }}{{ seedLabel(m.playerB.id) }}</span>
-                                <button class="btn btn-outline btn-sm" (click)="startEditMatch(m)">Saisir le résultat</button>
-                              </div>
-                              @if (round.round === 1) {
-                                <div class="tp-swap-row">
-                                  <span class="text-muted" style="font-size:var(--text-xs)">Échanger :</span>
-                                  <select class="tp-swap-select" [ngModel]="m.playerA.id" (ngModelChange)="swapPlayer(m.playerA.id, $event)">
-                                    @for (p of round1Players(); track p.id) { <option [value]="p.id">{{ p.name }}</option> }
-                                  </select>
-                                  <select class="tp-swap-select" [ngModel]="m.playerB.id" (ngModelChange)="swapPlayer(m.playerB.id, $event)">
-                                    @for (p of round1Players(); track p.id) { <option [value]="p.id">{{ p.name }}</option> }
-                                  </select>
-                                </div>
-                              }
-                            }
-                          </div>
+                          @if (round.round < bracket()!.totalRounds) {
+                            <div class="tp-conn"
+                              [class.tp-conn-top]="m.slot % 2 === 0"
+                              [class.tp-conn-bottom]="m.slot % 2 === 1"
+                              [class.tp-conn-done]="!!m.winner"
+                              [style.grid-column]="connectorColumn(round.round)"
+                              [style.grid-row]="matchGridRow(m)"></div>
+                          }
+                          <button type="button" class="tp-match"
+                            [class.tp-match-final]="round.round === bracket()!.totalRounds"
+                            [class.tp-match-todo]="!!m.playerA && !!m.playerB && !m.winner"
+                            [class.tp-match-active]="matchEditing() === m.id"
+                            [disabled]="!m.playerA || !m.playerB"
+                            [style.grid-column]="matchColumn(round.round)"
+                            [style.grid-row]="matchGridRow(m)"
+                            (click)="startEditMatch(m)">
+                            <span class="tp-player"
+                              [class.tp-player-win]="m.playerA && m.winner?.id === m.playerA.id"
+                              [class.tp-player-lose]="m.winner && m.playerA && m.winner.id !== m.playerA.id">
+                              @if (m.playerA) {
+                                <span class="tp-name">{{ m.playerA.name }}</span>
+                                @if (bracket()!.seeds[m.playerA.id]) { <span class="tp-seed" title="Tête de série">TS {{ bracket()!.seeds[m.playerA.id] }}</span> }
+                              } @else { <span class="tp-tbd">À déterminer</span> }
+                            </span>
+                            <span class="tp-player"
+                              [class.tp-player-win]="m.playerB && m.winner?.id === m.playerB.id"
+                              [class.tp-player-lose]="m.winner && m.playerB && m.winner.id !== m.playerB.id">
+                              @if (m.playerB) {
+                                <span class="tp-name">{{ m.playerB.name }}</span>
+                                @if (bracket()!.seeds[m.playerB.id]) { <span class="tp-seed" title="Tête de série">TS {{ bracket()!.seeds[m.playerB.id] }}</span> }
+                              } @else if (m.playerA && m.round === 1) { <span class="tp-tbd">Qualifié d'office (bye)</span> }
+                              @else { <span class="tp-tbd">À déterminer</span> }
+                            </span>
+                            @if (m.scoreText) { <span class="tp-score">{{ m.scoreText }}</span> }
+                            @else if (m.playerA && m.playerB && !m.winner) { <span class="tp-score tp-score-todo">Résultat à saisir</span> }
+                          </button>
                         }
-                      </div>
-                    }
+                      }
+                    </div>
                   </div>
+
+                  @if (editedMatch(); as em) {
+                    <div class="tp-match-edit">
+                      <div class="tp-edit-head">
+                        <strong>{{ em.label }} — {{ em.m.playerA!.name }} vs {{ em.m.playerB!.name }}</strong>
+                        <button class="btn btn-ghost btn-sm" [disabled]="matchBusy()" (click)="matchEditing.set(null)">Fermer</button>
+                      </div>
+                      @if (em.m.winner) {
+                        <p class="panel-hint">Corriger ce résultat recalcule la suite du tableau et les points de classement.</p>
+                      }
+                      <div class="tp-outcome" role="radiogroup" aria-label="Type de résultat">
+                        <button type="button" [class.active]="outcomeDraft === 'normal'" (click)="setOutcome('normal')">Score</button>
+                        <button type="button" [class.active]="outcomeDraft === 'retired'" (click)="setOutcome('retired')">Abandon</button>
+                        <button type="button" [class.active]="outcomeDraft === 'walkover'" (click)="setOutcome('walkover')">Forfait</button>
+                      </div>
+
+                      @if (outcomeDraft !== 'normal') {
+                        <div class="tp-loser">
+                          <span>{{ outcomeDraft === 'walkover' ? 'Qui est forfait ?' : 'Qui abandonne ?' }}</span>
+                          <label><input type="radio" name="tp-loser" [checked]="loserSide === 'A'" (change)="loserSide = 'A'" /> {{ em.m.playerA!.name }}</label>
+                          <label><input type="radio" name="tp-loser" [checked]="loserSide === 'B'" (change)="loserSide = 'B'" /> {{ em.m.playerB!.name }}</label>
+                        </div>
+                      }
+
+                      @if (outcomeDraft !== 'walkover') {
+                        <div class="tp-score-grid" [style.grid-template-columns]="'minmax(0, 1fr) repeat(' + setsDraft.length + ', var(--set-w, 52px))'">
+                          <span></span>
+                          @for (sd of setsDraft; track sd; let i = $index) {
+                            <span class="tp-set-head">{{ isSuperTbIndex(i) ? 'Super TB' : 'Set ' + (i + 1) }}</span>
+                          }
+                          <span class="tp-score-name">{{ em.m.playerA!.name }}</span>
+                          @for (sd of setsDraft; track sd; let i = $index) {
+                            <input type="number" min="0" max="99" inputmode="numeric" [(ngModel)]="sd.a" [disabled]="setLocked(i)"
+                              [attr.aria-label]="(isSuperTbIndex(i) ? 'Super tie-break' : 'Set ' + (i + 1)) + ' — ' + em.m.playerA!.name" />
+                          }
+                          <span class="tp-score-name">{{ em.m.playerB!.name }}</span>
+                          @for (sd of setsDraft; track sd; let i = $index) {
+                            <input type="number" min="0" max="99" inputmode="numeric" [(ngModel)]="sd.b" [disabled]="setLocked(i)"
+                              [attr.aria-label]="(isSuperTbIndex(i) ? 'Super tie-break' : 'Set ' + (i + 1)) + ' — ' + em.m.playerB!.name" />
+                          }
+                        </div>
+                        <p class="tp-format">{{ formatLabel() }}</p>
+                      }
+
+                      @if (scoreCheck(em.m); as chk) {
+                        @if (chk.ok) {
+                          <p class="tp-check tp-check-ok">Vainqueur : <strong>{{ chk.winner === 'A' ? em.m.playerA!.name : em.m.playerB!.name }}</strong> · {{ chk.text }}</p>
+                        } @else if (scoreTouched()) {
+                          <p class="tp-check tp-check-err">{{ chk.error }}</p>
+                        }
+                      }
+                      <div class="tp-edit-actions">
+                        <button class="btn btn-primary btn-sm" [disabled]="matchBusy() || !scoreCheck(em.m)?.ok" (click)="submitResult(em.m)">
+                          {{ matchBusy() ? 'Enregistrement…' : 'Valider le résultat' }}
+                        </button>
+                      </div>
+                      @if (em.m.round === 1 && !em.m.winner) {
+                        <div class="tp-swap-row">
+                          <span class="text-muted" style="font-size:var(--text-xs)">Corriger le tirage — échanger un joueur avec un autre du 1er tour :</span>
+                          <div class="tp-edit-actions">
+                            <select class="tp-swap-select" [ngModel]="em.m.playerA!.id" (ngModelChange)="swapPlayer(em.m.playerA!.id, $event)" [disabled]="bracketBusy()">
+                              @for (p of round1Players(); track p.id) { <option [value]="p.id">{{ p.name }}{{ seedLabel(p.id) }}</option> }
+                            </select>
+                            <select class="tp-swap-select" [ngModel]="em.m.playerB!.id" (ngModelChange)="swapPlayer(em.m.playerB!.id, $event)" [disabled]="bracketBusy()">
+                              @for (p of round1Players(); track p.id) { <option [value]="p.id">{{ p.name }}{{ seedLabel(p.id) }}</option> }
+                            </select>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  }
                 }
               </div>
             }
@@ -473,7 +638,31 @@ export class TournamentsPanelComponent implements OnInit {
   readonly bracketPublished = signal(false);
   readonly matchEditing     = signal<string | null>(null);
   readonly matchBusy        = signal(false);
-  scoreDraft = '';
+  /** Match ouvert dans le panneau de saisie (sous le tableau). */
+  readonly editedMatch = computed(() => {
+    const id = this.matchEditing();
+    const b = this.bracket();
+    if (!id || !b) return null;
+    for (const r of b.rounds) {
+      const m = r.matches.find((x) => x.id === id);
+      if (m && m.playerA && m.playerB) return { m, label: r.label };
+    }
+    return null;
+  });
+  /** Inscrits triés par résultat une fois le tableau joué (vainqueur en tête). */
+  readonly registrantsView = computed(() => {
+    const list = this.registrants();
+    if (!this.bracket()?.generated) return list;
+    const seeds = this.bracket()!.seeds ?? {};
+    return [...list].sort((a, b) =>
+      (b.result?.points ?? -1) - (a.result?.points ?? -1)
+      || (seeds[a.user.id] ?? 999) - (seeds[b.user.id] ?? 999)
+      || a.user.name.localeCompare(b.user.name));
+  });
+  setsDraft: { a: number | null; b: number | null }[] = [];
+  outcomeDraft: MatchOutcome = 'normal';
+  loserSide: Side | null = null;
+  readonly scoreTouched = signal(false);
 
   readonly round1Players = computed<BracketPlayer[]>(() => {
     const b = this.bracket();
@@ -579,6 +768,8 @@ export class TournamentsPanelComponent implements OnInit {
       maxLevel: t.maxLevel,
       category: t.category,
       maxPlayers: t.maxPlayers,
+      setsToWin: t.setsToWin,
+      decidingSetFormat: t.decidingSetFormat,
       allowedLicenceCategories: [...t.allowedLicenceCategories],
     };
     this.editingId.set(t.id);
@@ -679,18 +870,30 @@ export class TournamentsPanelComponent implements OnInit {
     });
   }
 
+  /** Après le tirage, ajouter / retirer un joueur annule le tableau (à retirer). */
+  private confirmRosterChange(action: string): boolean {
+    if (!this.bracket()?.generated) return true;
+    return confirm(`Le tableau est déjà tiré. ${action} l'annule : il faudra relancer le tirage (et republier). Continuer ?`);
+  }
+
+  private afterRosterChange(id: string, msg: string): void {
+    const hadDraw = !!this.bracket()?.generated;
+    this.registrantBusy.set(false);
+    this.registrantOk.set(true);
+    this.registrantMsg.set(hadDraw ? `${msg} — tableau annulé, relance le tirage.` : msg);
+    if (hadDraw) { this.bracketPublished.set(false); this.loadBracket(id); this.load(); }
+  }
+
   addGuest(): void {
     const id = this.editingId();
     const name = this.guestName.trim();
-    if (!id || !name) return;
+    if (!id || !name || !this.confirmRosterChange('Ajouter un joueur')) return;
     this.registrantBusy.set(true);
     this.registrantMsg.set('');
     this.admin.addTournamentRegistrant(id, { name }).subscribe({
       next: (view) => {
         this.applyRegistrations(view);
-        this.registrantBusy.set(false);
-        this.registrantOk.set(true);
-        this.registrantMsg.set(`${name} ajouté ✓`);
+        this.afterRosterChange(id, `${name} ajouté ✓`);
         this.guestName = '';
       },
       error: (err: HttpErrorResponse) => this.registrantFail(err.error?.error ?? "Impossible d'ajouter ce joueur."),
@@ -699,15 +902,13 @@ export class TournamentsPanelComponent implements OnInit {
 
   addExistingMember(m: AdminMember): void {
     const id = this.editingId();
-    if (!id) return;
+    if (!id || !this.confirmRosterChange('Ajouter un joueur')) return;
     this.registrantBusy.set(true);
     this.registrantMsg.set('');
     this.admin.addTournamentRegistrant(id, { userId: m.id }).subscribe({
       next: (view) => {
         this.applyRegistrations(view);
-        this.registrantBusy.set(false);
-        this.registrantOk.set(true);
-        this.registrantMsg.set(`${m.name} inscrit ✓`);
+        this.afterRosterChange(id, `${m.name} inscrit ✓`);
         this.memberQuery.set('');
       },
       error: (err: HttpErrorResponse) => this.registrantFail(err.error?.error ?? "Impossible d'inscrire ce membre."),
@@ -716,15 +917,14 @@ export class TournamentsPanelComponent implements OnInit {
 
   removeRegistrant(r: EditableRegistrant): void {
     const id = this.editingId();
-    if (!id || !confirm(`Retirer « ${r.user.name} » du tournoi ?`)) return;
+    if (!id) return;
+    if (this.bracket()?.generated ? !this.confirmRosterChange(`Retirer ${r.user.name}`) : !confirm(`Retirer « ${r.user.name} » du tournoi ?`)) return;
     this.registrantBusy.set(true);
     this.registrantMsg.set('');
     this.admin.removeTournamentRegistrant(id, r.user.id).subscribe({
       next: (view) => {
         this.applyRegistrations(view);
-        this.registrantBusy.set(false);
-        this.registrantOk.set(true);
-        this.registrantMsg.set('Retiré ✓');
+        this.afterRosterChange(id, `${r.user.name} retiré ✓`);
       },
       error: (err: HttpErrorResponse) => this.registrantFail(err.error?.error ?? 'Retrait impossible.'),
     });
@@ -796,15 +996,85 @@ export class TournamentsPanelComponent implements OnInit {
   }
 
   startEditMatch(m: BracketMatch): void {
-    this.scoreDraft = m.scoreText ?? '';
+    const total = this.matchFormat().setsToWin * 2 - 1;
+    const prev = m.sets ?? [];
+    this.setsDraft = Array.from({ length: total }, (_, i) => ({ a: prev[i]?.[0] ?? null, b: prev[i]?.[1] ?? null }));
+    this.outcomeDraft = m.outcome ?? 'normal';
+    // Forfait / abandon : on retrouve le perdant à partir du vainqueur enregistré.
+    this.loserSide = m.outcome && m.outcome !== 'normal' && m.winner
+      ? (m.winner.id === m.playerA?.id ? 'B' : 'A')
+      : null;
+    this.scoreTouched.set(false);
     this.matchEditing.set(m.id);
   }
 
-  pickWinner(m: BracketMatch, winnerId: string): void {
+  matchFormat(): MatchFormat {
+    const f = this.bracket()?.format;
+    return { setsToWin: f?.setsToWin ?? 2, decidingSetFormat: (f?.decidingSetFormat ?? 'set') as MatchFormat['decidingSetFormat'] };
+  }
+
+  formatLabel(): string {
+    const f = this.matchFormat();
+    const deciding = f.decidingSetFormat === 'super_tiebreak' ? 'set décisif en super tie-break (10 points)' : 'set décisif classique';
+    return `${f.setsToWin} sets gagnants · ${deciding}. Sets classiques : 6-x avec 2 jeux d'écart, 7-5 ou 7-6.`;
+  }
+
+  isSuperTbIndex(i: number): boolean {
+    const f = this.matchFormat();
+    return f.decidingSetFormat === 'super_tiebreak' && i === decidingSetIndex(f);
+  }
+
+  setOutcome(o: MatchOutcome): void {
+    this.outcomeDraft = o;
+    if (o === 'normal') this.loserSide = null;
+  }
+
+  /** Un set n'est saisissable que si le match n'est pas déjà gagné avant lui (score normal). */
+  setLocked(i: number): boolean {
+    const f = this.matchFormat();
+    const wins = { A: 0, B: 0 };
+    for (let k = 0; k < i; k++) {
+      const sd = this.setsDraft[k];
+      if (sd.a == null || sd.b == null) return false; // set précédent pas encore saisi
+      const w = completedSetWinner([sd.a, sd.b], this.isSuperTbIndex(k));
+      if (w) wins[w]++;
+    }
+    return wins.A >= f.setsToWin || wins.B >= f.setsToWin;
+  }
+
+  /** Validation en direct (mêmes règles que le serveur). */
+  scoreCheck(m: BracketMatch): ScoreResult | null {
+    if (!m.playerA || !m.playerB) return null;
+    const sets: [number, number][] = [];
+    for (let i = 0; i < this.setsDraft.length; i++) {
+      const sd = this.setsDraft[i];
+      const hasA = sd.a != null && String(sd.a) !== '';
+      const hasB = sd.b != null && String(sd.b) !== '';
+      if (!hasA && !hasB) break;
+      if (hasA !== hasB) return { ok: false, error: `Set ${i + 1} : saisis les jeux des deux joueurs.` };
+      if (this.setLocked(i)) break;
+      sets.push([Number(sd.a), Number(sd.b)]);
+    }
+    if (sets.length > 0 || this.loserSide) this.markTouched();
+    const winner: Side | null = this.loserSide ? (this.loserSide === 'A' ? 'B' : 'A') : null;
+    return validateScore({ outcome: this.outcomeDraft, sets: this.outcomeDraft === 'walkover' ? [] : sets, winner }, this.matchFormat());
+  }
+
+  private markTouched(): void {
+    if (!this.scoreTouched()) queueMicrotask(() => this.scoreTouched.set(true));
+  }
+
+  submitResult(m: BracketMatch): void {
     const id = this.editingId();
-    if (!id) return;
+    const chk = this.scoreCheck(m);
+    if (!id || !chk?.ok || !m.playerA || !m.playerB) return;
+    const sets: [number, number][] = this.outcomeDraft === 'walkover' ? [] : this.setsDraft
+      .map((sd, i) => ({ sd, i }))
+      .filter(({ sd, i }) => sd.a != null && sd.b != null && String(sd.a) !== '' && String(sd.b) !== '' && !this.setLocked(i))
+      .map(({ sd }) => [Number(sd.a), Number(sd.b)] as [number, number]);
+    const winnerId = chk.winner === 'A' ? m.playerA.id : m.playerB.id;
     this.matchBusy.set(true);
-    this.admin.setMatchResult(id, m.id, { winnerId, scoreText: this.scoreDraft.trim() || null }).subscribe({
+    this.admin.setMatchResult(id, m.id, { outcome: this.outcomeDraft, sets, winnerId: this.outcomeDraft === 'normal' ? null : winnerId }).subscribe({
       next: (b) => {
         this.bracket.set(b);
         this.matchBusy.set(false);
@@ -866,6 +1136,48 @@ export class TournamentsPanelComponent implements OnInit {
   }
 
   /** « (TS 1) » si le joueur est tête de série dans le tableau courant. */
+  /** Disposition du tableau : mêmes calculs que la fiche publique (colonnes match / liaison, lignes fixes). */
+  matchColumn(round: number): number { return (round - 1) * 2 + 1; }
+  connectorColumn(round: number): number { return round * 2; }
+  matchGridRow(m: BracketMatch): string {
+    const span = 2 ** m.round;
+    return `${m.slot * span + 2} / span ${span}`;
+  }
+  bracketColumns(totalRounds: number): string {
+    const cols: string[] = [];
+    for (let r = 1; r <= totalRounds; r++) {
+      cols.push('minmax(150px, 1fr)');
+      if (r < totalRounds) cols.push('22px');
+    }
+    return cols.join(' ');
+  }
+  bracketRows(totalRounds: number): string {
+    return `auto repeat(${2 ** totalRounds}, 48px)`;
+  }
+
+  /** Tour atteint, comme dans le classement (« Finaliste », « Quart de finale »…). */
+  outcomeLabel(r: TournamentRegistrant): string {
+    const res = r.result;
+    if (!res) return '—';
+    if (res.position === 1) return 'Vainqueur';
+    const total = this.bracket()?.totalRounds ?? 0;
+    if (res.roundReached != null && total > 0) {
+      switch (total - res.roundReached) {
+        case 0: return 'Finaliste';
+        case 1: return 'Demi-finaliste';
+        case 2: return 'Quart de finale';
+        case 3: return 'Huitième de finale';
+        case 4: return 'Seizième de finale';
+        default: return `Tour ${res.roundReached}`;
+      }
+    }
+    return res.position != null ? `Place ${res.position}` : '—';
+  }
+
+  seedOf(userId: string): number | null {
+    return this.bracket()?.seeds?.[userId] ?? null;
+  }
+
   seedLabel(userId: string): string {
     const n = this.bracket()?.seeds?.[userId];
     return n ? ` (TS ${n})` : '';

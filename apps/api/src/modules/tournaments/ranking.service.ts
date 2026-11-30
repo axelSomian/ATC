@@ -35,7 +35,7 @@ export async function syncTournamentResults(tournamentId: string): Promise<void>
 
   const matches = await prisma.tournamentMatch.findMany({
     where: { tournamentId },
-    select: { round: true, playerAId: true, playerBId: true, winnerId: true },
+    select: { round: true, playerAId: true, playerBId: true, winnerId: true, outcome: true },
   });
   const computed = resultsFromBracket(matches);
 
@@ -57,7 +57,7 @@ export async function syncTournamentResults(tournamentId: string): Promise<void>
       data: computed.map((r) => ({
         tournamentId,
         userId: r.userId,
-        points: resultPoints({ level, category, roundReached: r.roundReached, totalRounds, isChampion: r.isChampion }),
+        points: resultPoints({ level, category, roundReached: r.creditedRound, totalRounds, isChampion: r.isChampion }),
         position: r.position,
         roundReached: r.roundReached,
         level,

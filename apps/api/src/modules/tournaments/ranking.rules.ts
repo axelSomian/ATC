@@ -95,20 +95,32 @@ export interface BracketMatchLike {
   playerAId: string | null;
   playerBId: string | null;
   winnerId: string | null;
+  /** 'normal' | 'retired' | 'walkover' ; null = bye auto-résolu ou ancien match (joué). */
+  outcome?: string | null;
 }
 
 export interface ComputedResult {
   userId: string;
+  /** Tour où le joueur est sorti (affichage : « Finaliste », « Quart de finale »…). */
   roundReached: number;
+  /** Tour qui sert au calcul des points (byes / forfaits reçus non comptés). */
+  creditedRound: number;
   isChampion: boolean;
   position: number; // 1 vainqueur, 2 finaliste, 3 demi-finalistes, 5 quarts, 9, ...
 }
 
 /**
- * Déduit le tour atteint par chaque joueur d'un tableau terminé.
+ * Déduit le tour crédité à chaque joueur d'un tableau terminé.
  * null si la finale n'a pas encore de vainqueur (tournoi pas fini).
- * Un bye n'est pas un match : un joueur qualifié d'office au 1er tour qui perd
- * au 2e est éliminé au 2e tour.
+ *
+ * Règle (alignée ATP) : seuls les matchs réellement joués comptent.
+ * - Un bye ou un forfait reçu n'est pas une victoire.
+ * - Un joueur battu sans avoir gagné de vrai match (ex. bye puis défaite au 2e
+ *   tour) reçoit les points d'un perdant du 1er tour.
+ * - Un joueur forfait sans avoir gagné de vrai match ne reçoit aucun point
+ *   (absent des résultats).
+ * - Sinon, le joueur est crédité du tour où il est sorti (même par forfait).
+ * Le vainqueur du tournoi reçoit toujours les points du vainqueur.
  */
 export function resultsFromBracket(matches: BracketMatchLike[]): ComputedResult[] | null {
   if (matches.length === 0) return null;
@@ -116,20 +128,33 @@ export function resultsFromBracket(matches: BracketMatchLike[]): ComputedResult[
   const final = matches.find((m) => m.round === totalRounds);
   if (!final?.winnerId) return null;
 
+  const isPlayed = (m: BracketMatchLike) => !!m.playerAId && !!m.playerBId && m.outcome !== 'walkover';
   const reached = new Map<string, number>();
+  const realWins = new Map<string, number>();
+  const lostBy = new Map<string, BracketMatchLike>();
   for (const m of matches) {
     for (const id of [m.playerAId, m.playerBId]) {
       if (!id) continue;
       reached.set(id, Math.max(reached.get(id) ?? 0, m.round));
+      if (m.winnerId && m.winnerId !== id && m.playerAId && m.playerBId) lostBy.set(id, m);
     }
+    if (m.winnerId && isPlayed(m)) realWins.set(m.winnerId, (realWins.get(m.winnerId) ?? 0) + 1);
   }
 
-  return [...reached.entries()].map(([userId, roundReached]) => {
+  const out: ComputedResult[] = [];
+  for (const [userId, lastRound] of reached) {
     const isChampion = userId === final.winnerId;
-    const distance = totalRounds - roundReached;
+    let creditedRound = lastRound;
+    if (!isChampion && (realWins.get(userId) ?? 0) === 0) {
+      const loss = lostBy.get(userId);
+      if (loss && loss.outcome === 'walkover') continue; // forfait sans match gagné : aucun point
+      creditedRound = 1; // battu sans avoir gagné de vrai match : points du 1er tour
+    }
+    const distance = totalRounds - lastRound;
     const position = isChampion ? 1 : distance === 0 ? 2 : 2 ** distance + 1;
-    return { userId, roundReached, isChampion, position };
-  });
+    out.push({ userId, roundReached: lastRound, creditedRound, isChampion, position });
+  }
+  return out;
 }
 
 /* ─────────────────────────── Classement ─────────────────────────── */

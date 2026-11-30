@@ -61,13 +61,51 @@ describe('résultats depuis le tableau', () => {
     const r = resultsFromBracket(bracket)!;
     const by = Object.fromEntries(r.map((x) => [x.userId, x]));
     expect(by.b).toMatchObject({ isChampion: true, position: 1, roundReached: 2 });
-    expect(by.a).toMatchObject({ isChampion: false, position: 2, roundReached: 2 });
+    // a n'a joué que la finale (bye au 1er tour) : affiché finaliste, points du 1er tour.
+    expect(by.a).toMatchObject({ isChampion: false, position: 2, roundReached: 2, creditedRound: 1 });
     expect(by.c).toMatchObject({ isChampion: false, position: 3, roundReached: 1 });
   });
 
   it('null tant que la finale n’est pas jouée', () => {
     expect(resultsFromBracket([...bracket.slice(0, 2), { round: 2, playerAId: 'a', playerBId: 'b', winnerId: null }])).toBeNull();
     expect(resultsFromBracket([])).toBeNull();
+  });
+});
+
+describe('tableau → résultats : byes et forfaits (règle ATP)', () => {
+  // 8 places, 6 joueurs : a et e ont un bye au 1er tour.
+  const base: BracketMatchLike[] = [
+    { round: 1, playerAId: 'a', playerBId: null, winnerId: 'a' },          // bye
+    { round: 1, playerAId: 'b', playerBId: 'c', winnerId: 'b', outcome: 'normal' },
+    { round: 1, playerAId: 'e', playerBId: null, winnerId: 'e' },          // bye
+    { round: 1, playerAId: 'f', playerBId: 'g', winnerId: 'f', outcome: 'walkover' }, // g forfait
+    { round: 2, playerAId: 'a', playerBId: 'b', winnerId: 'b', outcome: 'normal' },   // a : bye puis défaite
+    { round: 2, playerAId: 'e', playerBId: 'f', winnerId: 'e', outcome: 'normal' },
+    { round: 3, playerAId: 'b', playerBId: 'e', winnerId: 'b', outcome: 'normal' },
+  ];
+  const by = Object.fromEntries(resultsFromBracket(base)!.map((x) => [x.userId, x]));
+
+  it('bye puis défaite = points du 1er tour', () => {
+    expect(by.a).toMatchObject({ roundReached: 2, creditedRound: 1, position: 3 });
+  });
+  it('forfait au 1er tour = aucun point', () => {
+    expect(by.g).toBeUndefined();
+  });
+  it('forfait reçu puis défaite = points du 1er tour', () => {
+    expect(by.f).toMatchObject({ roundReached: 2, creditedRound: 1 });
+  });
+  it('un vrai match gagné : crédité du tour de sortie', () => {
+    expect(by.e).toMatchObject({ roundReached: 3, creditedRound: 3, position: 2 }); // bye, victoire en demie, finaliste
+    expect(by.c).toMatchObject({ roundReached: 1, creditedRound: 1 });
+    expect(by.b).toMatchObject({ isChampion: true, position: 1 });
+  });
+  it('forfait après un match gagné = points du tour de sortie', () => {
+    const r = resultsFromBracket([
+      { round: 1, playerAId: 'a', playerBId: 'b', winnerId: 'a', outcome: 'normal' },
+      { round: 1, playerAId: 'c', playerBId: 'd', winnerId: 'c', outcome: 'normal' },
+      { round: 2, playerAId: 'a', playerBId: 'c', winnerId: 'c', outcome: 'walkover' },
+    ])!;
+    expect(r.find((x) => x.userId === 'a')).toMatchObject({ roundReached: 2, creditedRound: 2, position: 2 });
   });
 });
 

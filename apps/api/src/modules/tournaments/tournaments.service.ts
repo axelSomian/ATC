@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../../middleware/error.js';
 import { categoryLabel, type LicenceCategory } from '../licence/licence.rules.js';
+import { canUnregister, registrationState } from './registration.rules.js';
 import { CATEGORY_LABEL, categoryOf, tournamentLevel, pointsTable, CATEGORY_MIN_PLAYERS } from './ranking.rules.js';
 
 /** Infos de classement d'un tournoi : catégorie, niveau qui compte, points en jeu. */
@@ -36,6 +37,8 @@ const TOURNAMENT_SELECT = {
   maxPlayers: true,
   allowedLicenceCategories: true,
   bracketPublished: true,
+  setsToWin: true,
+  decidingSetFormat: true,
 } as const;
 
 interface Rules {
@@ -64,7 +67,8 @@ function ineligibilityReason(
   registrationsCount: number,
 ): string | null {
   if (t.genderRule && t.genderRule !== user.gender) {
-    return `Réservé aux ${t.genderRule === 'femme' ? 'femmes' : 'hommes'} (renseigne ton genre dans ton profil)`;
+    const who = t.genderRule === 'femme' ? 'femmes' : 'hommes';
+    return user.gender ? `Tournoi réservé aux ${who}` : `Réservé aux ${who} : renseigne ton genre dans ton profil`;
   }
   if (t.maxLevel != null && user.level > t.maxLevel) {
     return `Tournoi de niveau ${t.maxLevel} : on peut jouer au-dessus de son niveau, jamais en dessous`;
@@ -95,16 +99,19 @@ export async function listTournaments(userId: string) {
       orderBy: { startDate: 'asc' },
       select: {
         ...TOURNAMENT_SELECT,
-        _count: { select: { registrations: true } },
+        _count: { select: { registrations: true, matches: true } },
         registrations: { where: { userId }, select: { userId: true } },
       },
     }),
     getEligibilityContext(userId),
   ]);
 
+  const now = new Date();
   return tournaments.map(({ registrations, _count, ...t }) => ({
     ...t,
     registrationsCount: _count.registrations,
+    registration: registrationState({ ...t, registrationsCount: _count.registrations, hasDraw: _count.matches > 0 }, now),
+    unregisterBlockedReason: canUnregister({ status: t.status, hasDraw: _count.matches > 0 }),
     registered: registrations.length > 0,
     rulesLabel: rulesLabel(t),
     ineligibleReason: ineligibilityReason(t, user, _count.registrations),
@@ -122,6 +129,7 @@ export async function getTournament(id: string, userId: string) {
           orderBy: { registeredAt: 'asc' },
           select: { userId: true, user: { select: { id: true, name: true, initials: true, avatarUrl: true, level: true } } },
         },
+        _count: { select: { matches: true } },
         results: {
           orderBy: { points: 'desc' },
           select: { userId: true, points: true, position: true, user: { select: { id: true, name: true, initials: true, avatarUrl: true } } },
@@ -132,9 +140,12 @@ export async function getTournament(id: string, userId: string) {
   ]);
   if (!tournament) throw new AppError(404, 'Tournoi introuvable');
 
-  const { registrations, ...rest } = tournament;
+  const { registrations, _count, ...rest } = tournament;
+  const hasDraw = _count.matches > 0;
   return {
     ...rest,
+    registration: registrationState({ ...rest, registrationsCount: registrations.length, hasDraw }, new Date()),
+    unregisterBlockedReason: canUnregister({ status: rest.status, hasDraw }),
     registered: registrations.some((r) => r.userId === userId),
     participants: registrations.map((r) => r.user),
     ...rankingInfo(tournament, registrations.length),
@@ -146,15 +157,13 @@ export async function getTournament(id: string, userId: string) {
 export async function registerForTournament(tournamentId: string, userId: string) {
   const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } });
   if (!tournament) throw new AppError(404, 'Tournoi introuvable');
-  if (tournament.status !== 'open') throw new AppError(409, 'Les inscriptions ne sont pas ouvertes pour ce tournoi');
-  if (tournament.registrationDeadline && tournament.registrationDeadline < new Date()) {
-    throw new AppError(409, 'La date limite d\'inscription est dépassée');
-  }
-
-  const [user, registrationsCount] = await Promise.all([
+  const [user, registrationsCount, matches] = await Promise.all([
     getEligibilityContext(userId),
     prisma.tournamentRegistration.count({ where: { tournamentId } }),
+    prisma.tournamentMatch.count({ where: { tournamentId } }),
   ]);
+  const state = registrationState({ ...tournament, registrationsCount, hasDraw: matches > 0 }, new Date());
+  if (!state.open) throw new AppError(409, state.message!);
   const reason = ineligibilityReason(tournament, user, registrationsCount);
   if (reason) throw new AppError(403, reason);
 
@@ -172,7 +181,9 @@ export async function registerForTournament(tournamentId: string, userId: string
 export async function unregisterFromTournament(tournamentId: string, userId: string) {
   const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } });
   if (!tournament) throw new AppError(404, 'Tournoi introuvable');
-  if (tournament.status === 'completed') throw new AppError(409, 'Ce tournoi est déjà terminé');
+  const matches = await prisma.tournamentMatch.count({ where: { tournamentId } });
+  const blocked = canUnregister({ status: tournament.status, hasDraw: matches > 0 });
+  if (blocked) throw new AppError(409, blocked);
 
   await prisma.tournamentRegistration.deleteMany({ where: { tournamentId, userId } });
   return getTournament(tournamentId, userId);
@@ -217,7 +228,8 @@ export async function getBracket(tournamentId: string) {
     orderBy: [{ round: 'asc' }, { slot: 'asc' }],
     include: { playerA: { select: PLAYER_SELECT }, playerB: { select: PLAYER_SELECT }, winner: { select: PLAYER_SELECT } },
   });
-  if (matches.length === 0) return { generated: false as const, totalRounds: 0, champion: null, rounds: [], seeds: {} as Record<string, number> };
+  const format = { setsToWin: tournament.setsToWin, decidingSetFormat: tournament.decidingSetFormat };
+  if (matches.length === 0) return { generated: false as const, totalRounds: 0, champion: null, rounds: [], seeds: {} as Record<string, number>, format };
 
   // Têtes de série fixées au tirage (userId → numéro), affichées « TS n » dans le tableau.
   const seeded = await prisma.tournamentRegistration.findMany({
@@ -232,7 +244,7 @@ export async function getBracket(tournamentId: string) {
     return { round, label: roundLabel(round, totalRounds), matches: matches.filter((m) => m.round === round) };
   });
   const final = matches.find((m) => m.round === totalRounds);
-  return { generated: true as const, totalRounds, champion: final?.winner ?? null, rounds, seeds };
+  return { generated: true as const, totalRounds, champion: final?.winner ?? null, rounds, seeds, format };
 }
 
 /** Vue publique du tableau — ne renvoie les données que si l'admin l'a publié. */

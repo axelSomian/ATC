@@ -1,3 +1,4 @@
+import type { DecidingSetFormat, MatchOutcome } from '../score.rules';
 import type { UserRole } from './user.model';
 import type { LicenceCategory } from '../services/licence.service';
 import type { TournamentCategory } from './ranking.model';
@@ -111,6 +112,8 @@ export interface AdminTournament {
   maxLevel: number | null;
   category: TournamentCategory;
   maxPlayers: number | null;
+  setsToWin: number;
+  decidingSetFormat: DecidingSetFormat;
   allowedLicenceCategories: LicenceCategory[];
   bracketPublished: boolean;
   createdAt: string;
@@ -130,12 +133,14 @@ export type TournamentPayload = Partial<{
   category: TournamentCategory;
   allowedLicenceCategories: LicenceCategory[];
   maxPlayers: number | null;
+  setsToWin: number;
+  decidingSetFormat: DecidingSetFormat;
 }>;
 
 export interface TournamentRegistrant {
   user: { id: string; name: string; initials: string; avatarUrl: string | null; level: number; isGuest: boolean };
   registeredAt: string;
-  result: { points: number; position: number | null; source: 'auto' | 'manual' } | null;
+  result: { points: number; position: number | null; roundReached?: number | null; source: 'auto' | 'manual' } | null;
 }
 
 export interface TournamentRegistrationsView {
@@ -169,6 +174,9 @@ export interface BracketMatch {
   playerB: BracketPlayer | null;
   winner: BracketPlayer | null;
   scoreText: string | null;
+  /** Jeux par set, point de vue du joueur A ; null = ancien match ou forfait. */
+  sets: [number, number][] | null;
+  outcome: MatchOutcome | null;
   playedAt: string | null;
 }
 
@@ -185,11 +193,14 @@ export interface Bracket {
   rounds: BracketRound[];
   /** Têtes de série fixées au tirage : userId → numéro. */
   seeds: Record<string, number>;
+  format: { setsToWin: number; decidingSetFormat: DecidingSetFormat };
 }
 
 export interface SetMatchResultPayload {
-  winnerId: string;
-  scoreText?: string | null;
+  outcome: MatchOutcome;
+  sets: [number, number][];
+  /** Forfait / abandon : le joueur qui l'emporte. */
+  winnerId?: string | null;
 }
 
 export interface SwapBracketPlayersPayload {

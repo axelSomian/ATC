@@ -8,7 +8,7 @@
     <header class="td-hero">
       <div class="td-hero-top">
         <h1>{{ t.name }}</h1>
-        <span class="tournament-status" [class]="'status-' + t.status">{{ statusLabel(t) }}</span>
+        <span class="tournament-status" [class]="statusClass(t)">{{ statusLabel(t) }}</span>
       </div>
       <div class="td-tags">
         <span class="tournament-category">{{ t.categoryLabel }}</span>
@@ -21,22 +21,23 @@
       @if (t.description) { <p class="td-description">{{ t.description }}</p> }
 
       <div class="td-action">
-        @if (t.status === 'open') {
-          @if (t.registered) {
-            <span class="tournament-registered">Inscrit ✓</span>
+        @if (t.registered) {
+          <span class="tournament-registered">Inscrit ✓</span>
+          @if (!t.unregisterBlockedReason) {
             <button type="button" class="btn btn-ghost btn-sm" [disabled]="pendingId()" (click)="unregister()">
               Se désinscrire
             </button>
-          } @else if (t.ineligibleReason) {
-            <span class="tournament-ineligible">{{ t.ineligibleReason }}</span>
-          } @else {
-            <button type="button" class="btn btn-primary btn-sm" [disabled]="pendingId()" (click)="register()">
-              S'inscrire
-            </button>
           }
-        } @else if (t.registered) {
-          <span class="tournament-registered">Inscrit ✓</span>
+        } @else if (!t.registration.open) {
+          @if (t.status !== 'completed') { <span class="tournament-ineligible">{{ t.registration.message }}</span> }
+        } @else if (t.ineligibleReason) {
+          <span class="tournament-ineligible">{{ t.ineligibleReason }}</span>
+        } @else {
+          <button type="button" class="btn btn-primary btn-sm" [disabled]="pendingId()" (click)="register()">
+            S'inscrire
+          </button>
         }
+        @if (deadline(t); as dl) { <span class="tournament-deadline">{{ dl }}</span> }
       </div>
     </header>
 
@@ -60,6 +61,8 @@
       <p class="td-points-hint">
         Points de classement fédéral selon le tour atteint (tournoi {{ t.categoryLabel }}, niveau {{ t.rankingLevel }}).
         Le classement retient tes 6 meilleurs résultats des 12 derniers mois.
+        Seuls les matchs joués comptent : un joueur exempté (bye) ou qualifié par forfait puis battu marque
+        les points du 1er tour, et un forfait sans match gagné ne rapporte rien.
       </p>
       <div class="td-points">
         @for (row of t.pointsAtStake; track row.label) {
@@ -174,7 +177,7 @@
                         </div>
                         <span class="td-match-name">{{ m.playerB.name }}</span>
                         @if (b.seeds[m.playerB.id]) { <span class="td-seed" title="Tête de série">TS {{ b.seeds[m.playerB.id] }}</span> }
-                      } @else if (m.playerA) {
+                      } @else if (m.playerA && m.round === 1) {
                         <span class="td-slot-empty" aria-hidden="true"></span>
                         <span class="td-match-tbd">Qualifié d'office</span>
                       } @else {

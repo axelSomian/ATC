@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DECIDING_SET_FORMATS, MATCH_OUTCOMES } from '../tournaments/score.rules.js';
 import { LICENCE_CATEGORIES, type LicenceCategory } from '../licence/licence.rules.js';
 import { TOURNAMENT_CATEGORIES } from '../tournaments/ranking.rules.js';
 
@@ -102,6 +103,9 @@ const allowedLicenceCategories = z
   .array(z.enum(LICENCE_CATEGORIES as [LicenceCategory, ...LicenceCategory[]]))
   .max(LICENCE_CATEGORIES.length);
 
+const setsToWin = z.coerce.number().int().min(2).max(3);
+const decidingSetFormat = z.enum(DECIDING_SET_FORMATS);
+
 export const createTournamentSchema = z.object({
   name: z.string().trim().min(2).max(120),
   description: optionalText(2000).default(null),
@@ -116,6 +120,10 @@ export const createTournamentSchema = z.object({
   maxLevel: levelBound.default(null), // niveau du tournoi ; null = open
   category: tournamentCategory.default('club'),
   maxPlayers: maxPlayers.default(null),
+  // Ouvert aux inscriptions dès la création ; « upcoming » = annoncé sans ouvrir.
+  status: z.enum(['upcoming', 'open', 'closed', 'completed']).default('open'),
+  setsToWin: setsToWin.default(2),
+  decidingSetFormat: decidingSetFormat.default('set'),
   allowedLicenceCategories: allowedLicenceCategories.default([]),
 });
 
@@ -134,6 +142,8 @@ export const updateTournamentSchema = z.object({
   maxLevel: levelBound.optional(),
   category: tournamentCategory.optional(),
   maxPlayers: maxPlayers.optional(),
+  setsToWin: setsToWin.optional(),
+  decidingSetFormat: decidingSetFormat.optional(),
   allowedLicenceCategories: allowedLicenceCategories.optional(),
 });
 
@@ -168,9 +178,12 @@ export const generateBracketSchema = z.object({
   force: z.boolean().optional().default(false),
 });
 
+/** Résultat d'un match : score set par set (point de vue du joueur A), obligatoire
+ *  sauf forfait. Le vainqueur est déduit du score ; `winnerId` sert au forfait / abandon. */
 export const setMatchResultSchema = z.object({
-  winnerId: z.string().min(1),
-  scoreText: optionalText(40).default(null),
+  outcome: z.enum(MATCH_OUTCOMES).default('normal'),
+  sets: z.array(z.tuple([z.number().int().min(0).max(99), z.number().int().min(0).max(99)])).max(5).default([]),
+  winnerId: z.string().min(1).optional().nullable(),
 });
 
 export const swapBracketPlayersSchema = z.object({

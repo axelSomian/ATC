@@ -1,13 +1,14 @@
+import { SectionTabsComponent } from '../../shared/section-tabs/section-tabs.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { TournamentsService, type Tournament } from '../../core/services/tournaments.service';
+import { TournamentsService, type Tournament, tournamentStatusLabel, tournamentStatusClass, deadlineLabel } from '../../core/services/tournaments.service';
 import { EmptyStateComponent } from '../../shared/empty-state/empty-state.component';
 
 @Component({
   selector: 'app-tournaments',
   standalone: true,
-  imports: [DatePipe, RouterLink, EmptyStateComponent],
+  imports: [SectionTabsComponent, DatePipe, RouterLink, EmptyStateComponent],
   templateUrl: './tournaments.component.html',
   styleUrl: './tournaments.component.css',
 })
@@ -30,12 +31,15 @@ export class TournamentsComponent implements OnInit {
   }
 
   statusLabel(t: Tournament): string {
-    switch (t.status) {
-      case 'open':      return 'Inscriptions ouvertes';
-      case 'upcoming':   return 'Bientôt ouvert';
-      case 'closed':     return 'Inscriptions closes';
-      case 'completed':  return 'Terminé';
-    }
+    return tournamentStatusLabel(t);
+  }
+
+  statusClass(t: Tournament): string {
+    return tournamentStatusClass(t);
+  }
+
+  deadline(t: Tournament): string | null {
+    return deadlineLabel(t);
   }
 
   register(t: Tournament, event: Event): void {

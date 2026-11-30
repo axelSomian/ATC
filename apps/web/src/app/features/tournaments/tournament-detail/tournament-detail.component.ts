@@ -7,8 +7,7 @@ import {
   type Bracket,
   type BracketMatch,
   type Tournament,
-  type TournamentDetail,
-} from '../../../core/services/tournaments.service';
+  type TournamentDetail, tournamentStatusLabel, tournamentStatusClass, deadlineLabel } from '../../../core/services/tournaments.service';
 
 @Component({
   selector: 'app-tournament-detail',
@@ -52,13 +51,16 @@ export class TournamentDetailComponent implements OnInit {
     });
   }
 
-  statusLabel(t: { status: Tournament['status'] }): string {
-    switch (t.status) {
-      case 'open':      return 'Inscriptions ouvertes';
-      case 'upcoming':   return 'Bientôt ouvert';
-      case 'closed':     return 'Inscriptions closes';
-      case 'completed':  return 'Terminé';
-    }
+  statusLabel(t: TournamentDetail): string {
+    return tournamentStatusLabel(t);
+  }
+
+  statusClass(t: TournamentDetail): string {
+    return tournamentStatusClass(t);
+  }
+
+  deadline(t: TournamentDetail): string | null {
+    return deadlineLabel(t);
   }
 
   // Tableau en CSS Grid : chaque match du tour r occupe 2^r lignes, donc il est
@@ -80,8 +82,8 @@ export class TournamentDetailComponent implements OnInit {
   bracketColumns(totalRounds: number): string {
     const cols: string[] = [];
     for (let r = 1; r <= totalRounds; r++) {
-      cols.push('minmax(200px, 1fr)');
-      if (r < totalRounds) cols.push('32px');
+      cols.push('minmax(var(--td-col, 200px), 1fr)');
+      if (r < totalRounds) cols.push('var(--td-gap, 32px)');
     }
     return cols.join(' ');
   }

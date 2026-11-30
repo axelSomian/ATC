@@ -26,6 +26,39 @@ export interface Tournament {
   registrationsCount: number;
   registered: boolean;
   bracketPublished: boolean;
+  /** État des inscriptions calculé par le serveur (statut, date limite, début, tirage, places). */
+  registration: { open: boolean; reason: RegistrationClosedReason | null; message: string | null };
+  /** null = le joueur inscrit peut encore se désinscrire. */
+  unregisterBlockedReason: string | null;
+}
+
+export type RegistrationClosedReason = 'not_open' | 'closed' | 'deadline_passed' | 'started' | 'drawn' | 'full';
+
+const fmtDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+/** Libellé du badge de statut, tenant compte de la fermeture automatique. */
+export function tournamentStatusLabel(t: Pick<Tournament, 'status' | 'registration'>): string {
+  if (t.status === 'completed') return 'Terminé';
+  if (t.status === 'upcoming') return 'Bientôt ouvert';
+  if (t.registration?.open) return 'Inscriptions ouvertes';
+  switch (t.registration?.reason) {
+    case 'drawn': return 'Tableau tiré';
+    case 'started': return 'En cours';
+    case 'full': return 'Complet';
+    default: return 'Inscriptions closes';
+  }
+}
+
+/** Classe CSS du badge : « open » seulement si on peut réellement s'inscrire. */
+export function tournamentStatusClass(t: Pick<Tournament, 'status' | 'registration'>): string {
+  if (t.status === 'open' && !t.registration?.open) return 'status-closed';
+  return 'status-' + t.status;
+}
+
+/** « Inscriptions jusqu'au 22 novembre » quand c'est ouvert avec une date limite. */
+export function deadlineLabel(t: Pick<Tournament, 'registrationDeadline' | 'registration'>): string | null {
+  if (!t.registration?.open || !t.registrationDeadline) return null;
+  return `Inscriptions jusqu'au ${fmtDay.format(new Date(t.registrationDeadline))} inclus`;
 }
 
 export interface BracketPlayer {

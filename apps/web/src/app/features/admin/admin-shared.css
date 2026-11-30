@@ -345,12 +345,20 @@
 }
 .admin-back:hover { color: var(--color-ink); }
 .admin-editor-actions {
-  position: sticky; bottom: 0; z-index: 2;
+  position: sticky; bottom: var(--sticky-bottom); z-index: 2;
   display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center;
   padding: var(--space-3) 0; margin-top: var(--space-2);
   background: var(--color-surface); border-top: 1px solid var(--color-border-light);
 }
 .admin-editor-actions .spacer { flex: 1; }
+/* Mobile : la barre « Enregistrer » reste toujours visible, juste au-dessus de la barre de navigation. */
+@media (max-width: 768px) {
+  .admin-editor-actions {
+    position: fixed; left: 12px; right: 12px; bottom: calc(var(--sticky-bottom) + 8px); z-index: 40; margin: 0;
+    padding: 10px 14px; border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
+  }
+  :host:has(.admin-editor-actions) { display: block; padding-bottom: 76px; }
+}
 
 /* ── Panneau latéral (fiche détail) ── */
 .admin-drawer-backdrop {
