@@ -516,6 +516,38 @@ devant un N5 ») → **option B « qui a le mieux performé »**, modèle ATP si
 - Noms de catégories provisoires (« Grand Chelem » = marque ATP/ITF) — à remplacer par la
   terminologie FIT si elle existe (libellés dans `ranking.rules.ts` + `ranking.model.ts`).
 
+## 🎾 Location de terrains fédéraux — Lot 1 (2026-11-17) — branche `feat/location-terrains`
+
+Décisions PO (17/11) : seuls les terrains FIT sont réservables ; tout se gère dans l'admin ;
+même tarif pour tous ; tout le monde peut réserver (compte requis) ; créneaux d'1 h ;
+paiement **simulé** (comme la licence) ; annulation sans remboursement → **crédit d'1 heure,
+sans expiration**, si annulation ≥ 2 h avant ; absence = réservation perdue ; justificatif
+QR + rôle contrôleur (Lot 2). Limites par défaut : 14 jours à l'avance, 3 réservations à
+venir par joueur (modifiables dans l'admin).
+
+### Fait (Lot 1)
+- **Migration** `20261117092210_court_booking` : `Club.isFederal` / `courtHourlyRate` /
+  `courtHours` (JSON par jour), tables `Court` (terrain physique d'un site), `CourtBooking`,
+  `CourtCredit`, `CourtBookingSettings` (ligne unique). **Index unique partiel**
+  (courtId, startsAt) WHERE status = 'confirmed' → aucune double réservation, même en cas
+  de clics simultanés (testé).
+- **API** `modules/courts` : règles pures `courts.rules.ts` (11 tests) ; joueur
+  `GET /courts/sites`, `GET /courts/sites/:slug/availability?date=`, `POST /courts/bookings`
+  (`payWith: payment | credit`), `GET /courts/bookings/me`, `POST /courts/bookings/:id/cancel` ;
+  admin `/admin/courts/…` (sites, terrains, planning, annulation admin = crédit + notif
+  `court_booking_cancelled`, réglages). Absence / « jouée » calculées à la lecture.
+- **Front** : page `/terrains` (grille terrains × heures, sélection multiple, paiement
+  simulé Wave/CinetPay ou crédits, confirmation, « Mes réservations » + annulation) ;
+  entrée menu + raccourci accueil ; onglet admin **Terrains** (planning du jour avec KPIs,
+  sites FIT + tarif + horaires + terrains, réglages).
+- Le `verificationCode` du QR est déjà généré à chaque réservation (prêt pour le Lot 2).
+
+### À faire
+- **Lot 2** : QR sur la réservation, rôle **contrôleur** rattaché à un site, page de
+  contrôle (scan avec l'appareil photo), planning du jour côté contrôleur, absences.
+- **Lot 3** : blocages (tournois, travaux) avec crédit automatique, statistiques.
+- Pas d'entrée « Terrains » dans la barre mobile (5 onglets max) : accès via l'accueil.
+
 ## Pour reprendre le travail (état au 2026-11-12)
 
 1. **Branche active : `feat/classement-atp`** — classement ATP codé (voir § 🏆), à
@@ -533,3 +565,36 @@ devant un N5 ») → **option B « qui a le mieux performé »**, modèle ATP si
    - `NOTE_VERSION_BADGES.md`, `presentation-atc.html`, `send-badge-notif.ts` ont été
      committés avec le reste le 12/11 — à supprimer du repo si ce n'étaient que des
      brouillons.
+
+## 🎾 Tournois — score obligatoire et format des matchs (17/11/2026, non déployé)
+
+- `Tournament.setsToWin` (2 | 3) + `decidingSetFormat` (`set` | `super_tiebreak`), choisis à la création ;
+  verrouillés dès qu'un score a été saisi (409).
+- `TournamentMatch.sets` (jeux par set, point de vue joueur A) + `outcome` (`normal` | `retired` | `walkover`).
+  Migration `tournament_match_format` ; anciens matchs inchangés (`outcome` null).
+- Règles pures `modules/tournaments/score.rules.ts` (+ 12 tests) — copie identique côté front
+  `core/score.rules.ts` pour la validation en direct ; le serveur revalide toujours.
+- Saisie admin : Score / Abandon / Forfait, une case par set et par joueur, vainqueur déduit du score,
+  sets inutiles grisés, texte affiché du point de vue du vainqueur (« 6-4 3-6 7-5 », « … ab. », « w.o. »).
+- Tableau admin refait comme la fiche publique (traits, TS, « Résultat à saisir ») ; inscrits avec tour atteint.
+- Admin terrains : éditeur de site avec un seul bouton « Enregistrer le site » (PUT `/admin/courts/sites/:clubId`, transaction).
+- **Inscriptions aux tournois (17/11)** : état calculé à la lecture (`tournaments/registration.rules.ts`, testé) —
+  ouvert si statut `open` + date limite non dépassée (jour inclus) + pas commencé + pas de tableau + places.
+  Statut par défaut à la création = `open`. Désinscription joueur bloquée après tirage. Admin : ajouter/retirer
+  un inscrit après tirage annule le tableau (refusé si un score est saisi). Dates contrôlées (fin ≥ début,
+  date limite ≤ début). Fiche/liste joueur : badge de statut réel, motif de fermeture, « jusqu'au … inclus ».
+
+## 🧭 Navigation joueur réorganisée — Lot 1 (17/11/2026, non déployé)
+
+- 5 sections (`core/navigation.ts`, source unique) : **Accueil · Compétition (Tournois | Classement) · Terrains ·
+  Matchs (Trouver | Mes matchs | Joueurs) · Moi (Profil | Licence)**. Barre du bas mobile, menu desktop groupé
+  (+ Actualité, Clubs, Messages), sous-onglets `app-section-tabs` en haut des pages. Routes inchangées.
+- Avatar de la barre du haut masqué sur mobile (doublon de « Moi »).
+- Correctifs au passage : icônes SVG [innerHTML] retirées par le sanitizer (menu desktop, raccourcis accueil) →
+  `bypassSecurityTrustHtml` sur constantes ; locale `fr-FR` enregistrée (dates/nombres en français partout) ;
+  « Communauté ATC » → TenCI ; page Membres titrée « Joueurs » ; carte « Trouver un adversaire » écrasée sur mobile.
+- Lot 2 à faire : accueil « ce qui me concerne » (prochain créneau, prochain match de tournoi, inscriptions qui
+  ferment, licence) + route API d'agrégation.
+- **Classement — byes et forfaits (17/11)** : seuls les matchs joués rapportent des points (règle ATP) —
+  `resultsFromBracket` distingue `roundReached` (affiché) et `creditedRound` (points) ; tests ajoutés. Les
+  résultats existants ne sont recalculés qu'au prochain score saisi sur leur tableau (prévoir un recalcul au déploiement).
