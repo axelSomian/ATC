@@ -1,3 +1,4 @@
+import { SectionTabsComponent } from '../../shared/section-tabs/section-tabs.component';
 import { Component, OnInit, inject, signal, computed, ViewChild, ElementRef } from '@angular/core';
 import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -31,7 +32,7 @@ const VENUE_FALLBACK = [
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [ReactiveFormsModule, DatePipe, RouterLink, BadgesPanelComponent, StatTileComponent, SectionTitleComponent],
+  imports: [SectionTabsComponent, ReactiveFormsModule, DatePipe, RouterLink, BadgesPanelComponent, StatTileComponent, SectionTitleComponent],
   templateUrl: './profile.component.html',
   styleUrl: './profile.component.css',
 })

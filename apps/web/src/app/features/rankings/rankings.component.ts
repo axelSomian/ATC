@@ -1,3 +1,4 @@
+import { SectionTabsComponent } from '../../shared/section-tabs/section-tabs.component';
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
@@ -11,7 +12,7 @@ import { EmptyStateComponent } from '../../shared/empty-state/empty-state.compon
 @Component({
   selector: 'app-rankings',
   standalone: true,
-  imports: [RouterLink, DatePipe, LevelLegendComponent, EmptyStateComponent],
+  imports: [SectionTabsComponent, RouterLink, DatePipe, LevelLegendComponent, EmptyStateComponent],
   templateUrl: './rankings.component.html',
   styleUrl: './rankings.component.css',
 })

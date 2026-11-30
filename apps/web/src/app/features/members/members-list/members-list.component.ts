@@ -1,3 +1,4 @@
+import { SectionTabsComponent } from '../../../shared/section-tabs/section-tabs.component';
 import { Component, OnInit, OnDestroy, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -13,7 +14,7 @@ import type { UserProfile } from '../../../core/models/user.model';
 @Component({
   selector: 'app-members-list',
   standalone: true,
-  imports: [RouterLink, ReactiveFormsModule, LevelLegendComponent, EmptyStateComponent],
+  imports: [SectionTabsComponent, RouterLink, ReactiveFormsModule, LevelLegendComponent, EmptyStateComponent],
   templateUrl: './members-list.component.html',
   styleUrl: './members-list.component.css',
 })

@@ -1,4 +1,5 @@
 <div class="profile-page">
+  <app-section-tabs section="moi" />
 
   <!-- Loading -->
   @if (loading()) {
@@ -16,7 +17,7 @@
   @if (showWelcome() && !loading()) {
     <div class="welcome-banner">
       <div>
-        <strong>Bienvenue sur ATC&nbsp;!</strong>
+        <strong>Bienvenue sur TenCI&nbsp;!</strong>
         <p>Renseigne ton niveau et ton club pour apparaître dans l'annuaire et trouver des adversaires à ta mesure.</p>
       </div>
       <button type="button" class="welcome-close" aria-label="Fermer" (click)="showWelcome.set(false)">

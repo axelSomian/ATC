@@ -114,6 +114,12 @@
   white-space: nowrap;
 }
 .action-card-cta svg { width: 14px; height: 14px; }
+/* Mobile : le lien passe sous le texte au lieu de l'écraser (un mot par ligne). */
+@media (max-width: 560px) {
+  .action-card { flex-wrap: wrap; padding: var(--space-4); }
+  .action-card-text { flex-basis: calc(100% - 44px - var(--space-4)); }
+  .action-card-cta { margin-left: calc(44px + var(--space-4)); }
+}
 
 /* ── En bref ── */
 .brief-row {
@@ -154,7 +160,7 @@
   background: var(--color-cream);
   color: var(--color-ink);
 }
-.quick-row-icon svg { width: 17px; height: 17px; }
+.quick-row-icon ::ng-deep svg { width: 17px; height: 17px; } /* SVG injecté via [innerHTML] : hors portée du CSS encapsulé */
 .quick-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .quick-row-title { font-weight: 600; font-size: var(--text-sm); color: var(--color-ink); }
 .quick-row-hint {

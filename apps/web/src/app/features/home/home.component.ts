@@ -1,5 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { AuthStore } from '../../core/stores/auth.store';
 import { ReferenceService } from '../../core/services/reference.service';
 import { MatchesService, type MyStats } from '../../core/services/matches.service';
@@ -11,11 +12,14 @@ import { StatTileComponent } from '../../shared/ui/stat-tile.component';
 import { SectionTitleComponent } from '../../shared/ui/section-title.component';
 
 interface QuickLink {
-  id: 'clubs' | 'actualite' | 'messages' | 'tournois' | 'classement';
+  id: 'clubs' | 'actualite' | 'messages' | 'terrains' | 'tournois' | 'classement';
   route: string;
   label: string;
   icon: string;
 }
+
+/** Raccourci prêt à afficher : icône SVG constante marquée sûre (sinon retirée par le sanitizer). */
+type QuickLinkView = Omit<QuickLink, 'icon'> & { icon: SafeHtml };
 
 @Component({
   selector: 'app-home',
@@ -54,7 +58,8 @@ export class HomeComponent implements OnInit {
   readonly clubsCount = computed(() => this.reference.clubs().filter((c) => c.slug !== 'autre').length);
   readonly openTournamentsCount = signal(0);
 
-  readonly quickLinks: QuickLink[] = [
+  private readonly sanitizer = inject(DomSanitizer);
+  private readonly quickLinkDefs: QuickLink[] = [
     {
       id: 'clubs',
       route: '/clubs',
@@ -74,6 +79,12 @@ export class HomeComponent implements OnInit {
       icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
     },
     {
+      id: 'terrains',
+      route: '/terrains',
+      label: 'Terrains',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M12 3v18M3 12h18M7 3v18M17 3v18"/></svg>',
+    },
+    {
       id: 'tournois',
       route: '/tournois',
       label: 'Tournois',
@@ -86,6 +97,8 @@ export class HomeComponent implements OnInit {
       icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>',
     },
   ];
+
+  readonly quickLinks: QuickLinkView[] = this.quickLinkDefs.map((l) => ({ ...l, icon: this.sanitizer.bypassSecurityTrustHtml(l.icon) }));
 
   ngOnInit(): void {
     this.matchesSvc.getMyStats().subscribe({ next: (s) => this.stats.set(s) });
@@ -109,6 +122,8 @@ export class HomeComponent implements OnInit {
         const n = this.messages.unreadTotal();
         return n > 0 ? (n === 1 ? '1 message non lu' : `${n} messages non lus`) : 'Tes conversations de match';
       }
+      case 'terrains':
+        return 'Réserve un terrain fédéral à l’heure';
       case 'tournois':
         return this.openTournamentsCount() > 0
           ? `${this.openTournamentsCount()} tournoi${this.openTournamentsCount() > 1 ? 's' : ''} ouvert${this.openTournamentsCount() > 1 ? 's' : ''}`

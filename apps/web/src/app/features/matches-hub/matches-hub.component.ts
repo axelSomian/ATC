@@ -1,3 +1,4 @@
+import { SectionTabsComponent } from '../../shared/section-tabs/section-tabs.component';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -15,17 +16,10 @@ type Vue = 'trouver' | 'mes-matchs';
 @Component({
   selector: 'app-matches-hub',
   standalone: true,
-  imports: [MatchFinderComponent, MyMatchesComponent],
+  imports: [MatchFinderComponent, MyMatchesComponent, SectionTabsComponent],
   template: `
     <div class="matches-hub">
-      <nav class="hub-tabs">
-        <button class="hub-tab" [class.active]="vue() === 'trouver'" (click)="go('trouver')">
-          Trouver un adversaire
-        </button>
-        <button class="hub-tab" [class.active]="vue() === 'mes-matchs'" (click)="go('mes-matchs')">
-          Mes matchs
-        </button>
-      </nav>
+      <app-section-tabs section="matchs" />
 
       @if (vue() === 'trouver') {
         <app-match-finder />

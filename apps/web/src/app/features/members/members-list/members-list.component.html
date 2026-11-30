@@ -1,9 +1,10 @@
 <div class="members-page">
+  <app-section-tabs section="matchs" />
 
   <!-- Header -->
   <div class="page-header">
     <div>
-      <h1>Membres</h1>
+      <h1>Joueurs</h1>
       @if (!loading()) {
         <p class="text-muted">{{ total() }} joueur{{ total() !== 1 ? 's' : '' }} trouvé{{ total() !== 1 ? 's' : '' }}</p>
       }

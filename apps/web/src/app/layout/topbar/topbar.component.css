@@ -188,3 +188,8 @@
 @media (max-width: 768px) {
   .topbar { display: flex; }
 }
+
+/* Mobile : « Moi » est dans la barre du bas, l'avatar ferait doublon. */
+@media (max-width: 768px) {
+  a.topbar-user { display: none; }
+}

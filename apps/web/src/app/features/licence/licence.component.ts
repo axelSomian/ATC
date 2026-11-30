@@ -1,3 +1,4 @@
+import { SectionTabsComponent } from '../../shared/section-tabs/section-tabs.component';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators, type ValidatorFn, type AbstractControl } from '@angular/forms';
@@ -27,7 +28,7 @@ function atLeastOneDiscipline(): ValidatorFn {
 @Component({
   selector: 'app-licence',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, ReactiveFormsModule],
+  imports: [SectionTabsComponent, DatePipe, DecimalPipe, ReactiveFormsModule],
   templateUrl: './licence.component.html',
   styleUrl: './licence.component.css',
 })
