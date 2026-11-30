@@ -61,6 +61,9 @@ export class NotificationsService {
       case 'level_changed':
         this.router.navigate(['/profile']);
         break;
+      case 'court_booking_cancelled':
+        this.router.navigate(['/terrains'], { queryParams: { vue: 'mes-reservations' } });
+        break;
       default:
         this.router.navigate(['/notifications']);
     }
@@ -113,6 +116,8 @@ export class NotificationsService {
         return `Tes victoires en tournoi te font passer niveau ${payload.toLevel ?? ''}`;
       case 'level_changed':
         return `La fédération a fixé ton niveau à ${payload.toLevel ?? ''}`;
+      case 'court_booking_cancelled':
+        return `Ta réservation (${payload.court ?? 'terrain'}, ${payload.site ?? 'site FIT'}) a été annulée par la fédération — 1 crédit t'a été attribué`;
       default:
         return 'Nouvelle notification';
     }

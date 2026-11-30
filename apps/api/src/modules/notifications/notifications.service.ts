@@ -28,6 +28,8 @@ function pushContent(type: string, p: Record<string, unknown>): { title: string;
       return { title: 'Score contesté', body: 'Le score de votre match a été contesté', url: `${MATCHS}?vue=mes-matchs&tab=history` };
     case 'score_resolved':
       return { title: 'Litige tranché', body: 'Un administrateur a tranché le litige de votre match', url: `${MATCHS}?vue=mes-matchs&tab=history` };
+    case 'court_booking_cancelled':
+      return { title: 'Réservation annulée', body: `Ta réservation (${p['court'] ?? 'terrain'}, ${p['site'] ?? 'site FIT'}) a été annulée par la fédération. Un crédit d'1 heure t'a été attribué.`, url: '/terrains?vue=mes-reservations' };
     case 'level_up':
       return { title: 'Tu montes de niveau', body: `Tes victoires en tournoi te font passer niveau ${p['toLevel']}`, url: '/profile' };
     case 'level_changed':

@@ -57,6 +57,8 @@ model User {
   tournamentRegistrations  TournamentRegistration[]
   tournamentResults        TournamentResult[]
   levelChanges             LevelChange[]
+  courtBookings            CourtBooking[]
+  courtCredits             CourtCredit[]
   tournamentMatchesAsPlayerA TournamentMatch[]       @relation("tournamentMatchPlayerA")
   tournamentMatchesAsPlayerB TournamentMatch[]       @relation("tournamentMatchPlayerB")
   tournamentMatchesWon       TournamentMatch[]       @relation("tournamentMatchWinner")
@@ -90,8 +92,15 @@ model Club {
   active      Boolean  @default(true)
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
+  // Location de terrains (17/11/2026) : seuls les sites de la FIT sont réservables.
+  isFederal       Boolean @default(false) // site fédéral — ses terrains sont réservables dans TenCI
+  courtHourlyRate Int? // tarif d'1 heure de terrain, en FCFA (même tarif pour tous)
+  // Horaires d'ouverture par jour : { "0": [7, 22], "1": [6, 22], … } (0 = dimanche, heures
+  // pleines, fermeture exclue). Jour absent ou null = fermé. null = pas encore configuré.
+  courtHours      Json?
 
-  users User[]
+  users  User[]
+  courts Court[]
 
   @@index([active, sortOrder])
 }
@@ -373,6 +382,10 @@ model Tournament {
   // (multiplie le barème ; nombre minimum d'inscrits vérifié au tirage).
   category             String    @default("club")
   maxPlayers           Int? // null = pas de plafond ; capacité du tableau
+  // Format des matchs du tableau : 2 ou 3 sets gagnants ; set décisif joué en
+  // set classique ('set') ou en super tie-break à 10 points ('super_tiebreak').
+  setsToWin            Int       @default(2)
+  decidingSetFormat    String    @default("set")
   allowedLicenceCategories String[] @default([]) // [] = pas de restriction ; sinon valeurs LicenceCategory (adulte, jeunes, ...)
   bracketPublished     Boolean   @default(false) // le tableau n'est visible des joueurs qu'une fois publié par l'admin
   createdAt            DateTime  @default(now())
@@ -397,7 +410,9 @@ model TournamentMatch {
   playerAId    String?
   playerBId    String?
   winnerId     String?
-  scoreText    String?
+  scoreText    String?   // texte affiché, du point de vue du vainqueur (« 6-4 3-6 10-8 », « w.o. », « … ab. »)
+  sets         Json?     // [[jeuxA, jeuxB], ...] du point de vue playerA ; null = ancien match ou forfait
+  outcome      String?   // 'normal' | 'walkover' (forfait) | 'retired' (abandon) ; null = ancien match
   playedAt     DateTime?
   createdAt    DateTime  @default(now())
 
@@ -497,4 +512,82 @@ model Licence {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, season])
+}
+
+// ─────────────────────────── Location de terrains fédéraux ───────────────────────────
+// Décisions PO du 17/11/2026 — voir SUIVI.md § « 🎾 Location de terrains ».
+// NB : l'ancienne table `Court` (lieux de jeu) a été fusionnée dans Club en août 2026 ;
+// ce `Court`-ci est un terrain PHYSIQUE à l'intérieur d'un site (Club isFederal).
+
+model Court {
+  id        String   @id @default(cuid())
+  clubId    String
+  name      String // « Court 1 », « Central »…
+  surface   String? // 'dur' | 'terre_battue' | 'gazon' | 'synthetique'
+  covered   Boolean  @default(false)
+  lights    Boolean  @default(false) // éclairage (jeu en soirée)
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  club     Club           @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  bookings CourtBooking[]
+
+  @@index([clubId, active])
+}
+
+// Une réservation = 1 terrain × 1 heure. Plusieurs heures = plusieurs réservations.
+// Anti double réservation : index unique PARTIEL (courtId, startsAt) WHERE status =
+// 'confirmed', posé en SQL brut dans la migration (Prisma ne sait pas l'exprimer).
+model CourtBooking {
+  id               String    @id @default(cuid())
+  courtId          String
+  userId           String
+  startsAt         DateTime
+  endsAt           DateTime
+  status           String    @default("confirmed") // 'confirmed' | 'cancelled'
+  amount           Int // FCFA payés (0 si réglé avec un crédit) — figé au paiement
+  paidWith         String // 'payment' (simulé) | 'credit'
+  paidAt           DateTime  @default(now())
+  cancelledAt      DateTime?
+  cancelledBy      String? // 'user' | 'admin'
+  verificationCode String    @unique // jeton du QR (Lot 2 : contrôle sur place)
+  checkedInAt      DateTime? // entrée validée par un contrôleur (Lot 2)
+  checkedInById    String?
+  createdAt        DateTime  @default(now())
+
+  court       Court        @relation(fields: [courtId], references: [id], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  creditGiven CourtCredit? @relation("creditSource")
+  creditUsed  CourtCredit? @relation("creditUse")
+
+  @@index([userId, startsAt])
+  @@index([courtId, startsAt])
+}
+
+// Crédit d'1 heure de terrain, sans expiration (décision PO). Émis quand une
+// réservation est annulée ≥ N heures avant (réglage), utilisable sur n'importe
+// quel terrain FIT.
+model CourtCredit {
+  id               String    @id @default(cuid())
+  userId           String
+  sourceBookingId  String    @unique
+  usedByBookingId  String?   @unique
+  usedAt           DateTime?
+  createdAt        DateTime  @default(now())
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceBooking CourtBooking  @relation("creditSource", fields: [sourceBookingId], references: [id], onDelete: Cascade)
+  usedBy        CourtBooking? @relation("creditUse", fields: [usedByBookingId], references: [id], onDelete: SetNull)
+
+  @@index([userId, usedByBookingId])
+}
+
+// Réglages globaux de la réservation (ligne unique id = 1), modifiables dans l'admin.
+model CourtBookingSettings {
+  id                 Int      @id @default(1)
+  maxAdvanceDays     Int      @default(14) // réservable jusqu'à N jours à l'avance
+  maxUpcomingPerUser Int      @default(3) // réservations à venir simultanées par joueur
+  creditCancelHours  Int      @default(2) // annulation ≥ N h avant → crédit
+  updatedAt          DateTime @updatedAt
 }

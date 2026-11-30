@@ -104,6 +104,11 @@ export const routes: Routes = [
               import('./features/licence/licence.component').then((m) => m.LicenceComponent),
           },
           {
+            path: 'terrains',
+            loadComponent: () =>
+              import('./features/courts/courts.component').then((m) => m.CourtsComponent),
+          },
+          {
             path: 'tournois',
             loadComponent: () =>
               import('./features/tournaments/tournaments.component').then((m) => m.TournamentsComponent),

@@ -24,6 +24,7 @@ import matchesRoutes from './modules/matches/matches.routes.js';
 import notificationsRoutes from './modules/notifications/notifications.routes.js';
 import quickMatchesRoutes from './modules/quick-matches/quick-matches.routes.js';
 import referenceRoutes from './modules/reference/reference.routes.js';
+import { courtsRouter, courtsAdminRouter } from './modules/courts/courts.routes.js';
 import adminRoutes from './modules/admin/admin.routes.js';
 import messagingRoutes from './modules/messaging/messaging.routes.js';
 import pushRoutes from './modules/push/push.routes.js';
@@ -173,6 +174,8 @@ app.use('/api/v1/licence', licenceRoutes);
 app.use('/api/v1/news/rss', newsSyncRouter);
 app.use('/api/v1/news', newsPublicRouter);
 app.use('/api/v1/admin/news', newsAdminRouter);
+app.use('/api/v1/courts', courtsRouter);
+app.use('/api/v1/admin/courts', courtsAdminRouter);
 app.use('/api/v1/admin', adminRoutes);
 
 app.use(errorHandler);

@@ -1,0 +1,241 @@
+<div class="ct-page">
+  <header class="ct-head">
+    <div>
+      <h1>Terrains fédéraux</h1>
+      <p class="ct-intro">Réserve un terrain de la Fédération Ivoirienne de Tennis, à l'heure.</p>
+    </div>
+    <div class="ct-credits" [class.ct-credits-on]="credits() > 0" title="1 crédit = 1 heure de terrain, sans expiration">
+      <strong>{{ credits() }}</strong>
+      <span>crédit{{ credits() > 1 ? 's' : '' }}</span>
+    </div>
+  </header>
+
+  <div class="ct-tabs" role="tablist">
+    <button role="tab" [class.active]="view() === 'reserver'" (click)="setView('reserver')">Réserver</button>
+    <button role="tab" [class.active]="view() === 'mes-reservations'" (click)="setView('mes-reservations')">
+      Mes réservations
+      @if ((bookings()?.upcoming?.length ?? 0) > 0) { <span class="ct-tab-badge">{{ bookings()!.upcoming.length }}</span> }
+    </button>
+  </div>
+
+  @if (view() === 'reserver') {
+    @if (loading()) {
+      <div class="loading-state"><div class="spinner"></div></div>
+    } @else if (!data()?.sites?.length) {
+      <app-empty-state title="Aucun terrain réservable pour l'instant"
+        hint="La fédération n'a pas encore ouvert ses terrains à la réservation." />
+    } @else {
+      @if (data()!.sites.length > 1) {
+        <div class="ct-sites">
+          @for (s of data()!.sites; track s.id) {
+            <button class="ct-site" [class.active]="s.id === siteId()" (click)="pickSite(s.id)">
+              <strong>{{ s.name }}</strong>
+              <span>{{ s.location }} · {{ s.courts.length }} terrain{{ s.courts.length > 1 ? 's' : '' }}</span>
+            </button>
+          }
+        </div>
+      }
+
+      @if (site(); as s) {
+        <section class="ct-card">
+          <div class="ct-site-head">
+            <div>
+              <h2>{{ s.name }}</h2>
+              <p class="ct-muted">{{ s.address || s.location }}</p>
+            </div>
+            <div class="ct-rate"><strong>{{ price(s.hourlyRate) }}</strong><span>l'heure</span></div>
+          </div>
+
+          <div class="ct-days" role="listbox" aria-label="Jour">
+            @for (d of days(); track d.key) {
+              <button class="ct-day" [class.active]="d.key === day()" [class.closed]="!d.open" [disabled]="!d.open"
+                (click)="pickDay(d.key)" [attr.aria-selected]="d.key === day()">
+                <span class="ct-day-dow">{{ d.dow }}</span>
+                <span class="ct-day-num">{{ d.num }}</span>
+                <span class="ct-day-month">{{ d.month }}</span>
+              </button>
+            }
+          </div>
+
+          @if (gridLoading() && !availability()) {
+            <div class="loading-state"><div class="spinner"></div></div>
+          } @else {
+            @if (availability(); as a) {
+            @if (a.closed) {
+              <p class="ct-muted">Le site est fermé ce jour-là.</p>
+            } @else {
+              <div class="ct-legend">
+                <span><i class="lg lg-free"></i> Libre</span>
+                <span><i class="lg lg-sel"></i> Sélectionné</span>
+                <span><i class="lg lg-mine"></i> À toi</span>
+                <span><i class="lg lg-taken"></i> Réservé / indisponible</span>
+              </div>
+              <div class="ct-grid-wrap" [class.ct-dim]="gridLoading()">
+                <table class="ct-grid">
+                  <thead>
+                    <tr>
+                      <th class="ct-hcol"></th>
+                      @for (c of a.courts; track c.id) {
+                        <th>
+                          <span class="ct-court-name">{{ c.name }}</span>
+                          <span class="ct-court-meta">
+                            {{ c.surfaceLabel ?? '' }}{{ c.covered ? ' · couvert' : '' }}{{ c.lights ? ' · éclairé' : '' }}
+                          </span>
+                        </th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (h of a.hours; track h; let i = $index) {
+                      <tr>
+                        <th class="ct-hcol">{{ hour(h) }}</th>
+                        @for (c of a.courts; track c.id) {
+                          <td>
+                            <button [class]="'ct-slot ct-' + c.slots[i].state"
+                              [class.ct-selected]="isSelected(c.id, c.slots[i].startsAt)"
+                              [disabled]="c.slots[i].state !== 'free'"
+                              [attr.aria-pressed]="isSelected(c.id, c.slots[i].startsAt)"
+                              [attr.aria-label]="c.name + ' ' + hour(c.slots[i].startsAt) + ' — ' + slotTitle(c.slots[i].state)"
+                              (click)="toggle(c.id, c.name, c.slots[i].startsAt, c.slots[i].state)">
+                              @if (isSelected(c.id, c.slots[i].startsAt)) { ✓ }
+                              @else if (c.slots[i].state === 'mine') { À toi }
+                            </button>
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+            }
+          }
+
+          <p class="ct-rules">
+            Créneaux d'1 heure · réservable {{ data()!.settings.maxAdvanceDays }} jours à l'avance ·
+            {{ data()!.settings.maxUpcomingPerUser }} réservations à venir maximum ·
+            annulation jusqu'à {{ data()!.settings.creditCancelHours }} h avant = 1 crédit (pas de remboursement).
+          </p>
+        </section>
+      }
+    }
+
+    @if (error() && !checkout()) { <p class="ct-error" role="alert">{{ error() }}</p> }
+
+    @if (selected().length > 0 && !checkout()) {
+      <div class="ct-bar">
+        <div>
+          <strong>{{ selected().length }} créneau{{ selected().length > 1 ? 'x' : '' }}</strong>
+          <span>{{ price(total()) }}</span>
+        </div>
+        <button class="btn btn-primary" (click)="openCheckout()">Réserver</button>
+      </div>
+    }
+  }
+
+  @if (view() === 'mes-reservations') {
+    @if (notice()) { <p class="ct-notice" role="status">{{ notice() }}</p> }
+    @if (!bookings()) {
+      <div class="loading-state"><div class="spinner"></div></div>
+    } @else {
+      <section class="ct-section">
+        <h2>À venir</h2>
+        @if (bookings()!.upcoming.length === 0) {
+          <p class="ct-muted">Aucune réservation à venir.
+            <button class="ct-link" (click)="setView('reserver')">Réserver un terrain</button></p>
+        }
+        @for (b of bookings()!.upcoming; track b.id) {
+          <article class="ct-booking">
+            <div class="ct-booking-when">
+              <strong>{{ hour(b.startsAt) }}</strong>
+              <span>{{ hour(b.endsAt) }}</span>
+            </div>
+            <div class="ct-booking-main">
+              <strong>{{ longDay(b.startsAt) }}</strong>
+              <span>{{ b.site.name }} · {{ b.court.name }}</span>
+              <span class="ct-muted">{{ b.paidWith === 'credit' ? 'Réglé avec 1 crédit' : 'Payé ' + price(b.amount) }}</span>
+            </div>
+            @if (b.state === 'in_progress') {
+              <span class="ct-chip ct-chip-live">En cours</span>
+            } @else if (b.canCancel) {
+              <button class="btn btn-ghost btn-sm" [disabled]="cancelling() === b.id" (click)="cancel(b)">
+                {{ cancelling() === b.id ? 'Annulation…' : 'Annuler' }}
+              </button>
+            }
+          </article>
+        }
+      </section>
+
+      @if (bookings()!.past.length > 0) {
+        <section class="ct-section">
+          <h2>Historique</h2>
+          @for (b of bookings()!.past; track b.id) {
+            <article class="ct-booking ct-booking-past">
+              <div class="ct-booking-when">
+                <strong>{{ hour(b.startsAt) }}</strong>
+                <span>{{ hour(b.endsAt) }}</span>
+              </div>
+              <div class="ct-booking-main">
+                <strong>{{ longDay(b.startsAt) }}</strong>
+                <span>{{ b.site.name }} · {{ b.court.name }}</span>
+              </div>
+              <span class="ct-chip" [class]="'ct-chip ct-chip-' + b.state">{{ stateLabel(b) }}</span>
+            </article>
+          }
+        </section>
+      }
+    }
+  }
+</div>
+
+<!-- Paiement (simulé, comme la licence) -->
+@if (checkout()) {
+  <div class="ct-modal-backdrop" (click)="!paying() && checkout.set(false)">
+    <div class="ct-modal" role="dialog" aria-modal="true" aria-labelledby="ct-pay-title" (click)="$event.stopPropagation()">
+      <h2 id="ct-pay-title">Confirmer la réservation</h2>
+      <ul class="ct-recap">
+        @for (s of selected(); track s.courtId + s.startsAt) {
+          <li><span>{{ longDay(s.startsAt) }} · {{ hour(s.startsAt) }}</span><span>{{ s.courtName }}</span></li>
+        }
+      </ul>
+      <div class="ct-total"><span>Total</span><strong>{{ price(total()) }}</strong></div>
+
+      @if (error()) { <p class="ct-error" role="alert">{{ error() }}</p> }
+
+      @if (canUseCredits()) {
+        <button class="btn btn-outline ct-full" [disabled]="paying()" (click)="confirm('credit')">
+          Utiliser {{ selected().length }} crédit{{ selected().length > 1 ? 's' : '' }} ({{ credits() }} disponible{{ credits() > 1 ? 's' : '' }})
+        </button>
+        <p class="ct-or">ou payer</p>
+      }
+
+      <div class="ct-methods">
+        <button type="button" class="ct-method" [class.selected]="method() === 'wave'" (click)="method.set('wave')">Wave</button>
+        <button type="button" class="ct-method" [class.selected]="method() === 'cinetpay'" (click)="method.set('cinetpay')">CinetPay</button>
+      </div>
+      <button class="btn btn-primary ct-full" [disabled]="paying()" (click)="confirm('payment')">
+        {{ paying() ? 'Paiement en cours…' : 'Payer ' + price(total()) }}
+      </button>
+      <p class="ct-fine">Paiement de démonstration : aucune somme n'est débitée. Pas de remboursement en cas d'annulation : un crédit d'1 heure est attribué si tu annules au moins {{ data()?.settings?.creditCancelHours ?? 2 }} h avant.</p>
+      <button class="btn btn-ghost btn-sm ct-full" [disabled]="paying()" (click)="checkout.set(false)">Retour</button>
+    </div>
+  </div>
+}
+
+<!-- Confirmation -->
+@if (confirmation(); as conf) {
+  <div class="ct-modal-backdrop" (click)="closeConfirmation()">
+    <div class="ct-modal" role="dialog" aria-modal="true" aria-labelledby="ct-ok-title" (click)="$event.stopPropagation()">
+      <div class="ct-ok-icon" aria-hidden="true">✓</div>
+      <h2 id="ct-ok-title">Réservation confirmée</h2>
+      <ul class="ct-recap">
+        @for (b of conf; track b.id) {
+          <li><span>{{ longDay(b.startsAt) }} · {{ hour(b.startsAt) }}–{{ hour(b.endsAt) }}</span><span>{{ b.court.name }}</span></li>
+        }
+      </ul>
+      <p class="ct-fine">Retrouve tes créneaux dans « Mes réservations ».</p>
+      <button class="btn btn-primary ct-full" (click)="closeConfirmation(); setView('mes-reservations')">Voir mes réservations</button>
+      <button class="btn btn-ghost btn-sm ct-full" (click)="closeConfirmation()">Réserver un autre créneau</button>
+    </div>
+  </div>
+}

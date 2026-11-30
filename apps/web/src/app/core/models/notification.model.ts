@@ -1,4 +1,4 @@
-export type NotifType = 'match_request' | 'match_confirmed' | 'match_declined' | 'match_spot_reassigned' | 'quick_match_request' | 'score_to_validate' | 'score_confirmed' | 'score_disputed' | 'score_resolved' | 'badge_unlocked' | 'level_up' | 'level_changed';
+export type NotifType = 'match_request' | 'match_confirmed' | 'match_declined' | 'match_spot_reassigned' | 'quick_match_request' | 'score_to_validate' | 'score_confirmed' | 'score_disputed' | 'score_resolved' | 'badge_unlocked' | 'level_up' | 'level_changed' | 'court_booking_cancelled';
 
 export interface AppNotification {
   id: string;
@@ -20,6 +20,8 @@ export interface AppNotification {
     label?: string;
     fromLevel?: number;
     toLevel?: number;
+    site?: string;
+    bookingId?: string;
     description?: string;
   };
   readAt: string | null;
